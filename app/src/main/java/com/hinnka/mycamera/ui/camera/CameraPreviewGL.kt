@@ -67,15 +67,19 @@ fun CameraPreviewGL(
     isFocusLocked: Boolean = false,
     isFocusing: Boolean,
     focusSuccess: Boolean?,
+    trackBox: FloatArray? = null,
+    isSubjectTracking: Boolean = false,
     meteringMode: MeteringMode = MeteringMode.SYSTEM_DEFAULT,
     onSurfaceTextureReady: (SurfaceTexture) -> Unit,
     onSurfaceDestroyed: (SurfaceTexture?) -> Unit,
     onTap: (Float, Float, Int, Int) -> Unit,
     onLongPress: (Float, Float, Int, Int) -> Unit,
+    onDoubleTap: (Float, Float, Int, Int) -> Unit = { _, _, _, _ -> },
     onHistogramUpdated: ((IntArray) -> Unit)? = null,
     onMeteringUpdated: ((Double, Double) -> Unit)? = null,
     onHighlightPointUpdated: ((Float, Float) -> Unit)? = null,
     onEyeFocusInputAvailable: ((EyeFocusPreviewFrame) -> Unit)? = null,
+    onSubjectTrackInputAvailable: ((EyeFocusPreviewFrame) -> Unit)? = null,
     onFirstPreviewFrame: (() -> Unit)? = null,
     livePhotoRecorder: LivePhotoRecorder? = null,
     videoLogProfile: VideoLogProfile = VideoLogProfile.OFF,
@@ -100,6 +104,7 @@ fun CameraPreviewGL(
     var resumeGeneration by remember { mutableIntStateOf(0) }
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
+    val currentOnDoubleTap by rememberUpdatedState(onDoubleTap)
 
     // AWB/CCM changes update only the engine pass, not the entire Compose/LUT layer.
     LaunchedEffect(glSurfaceViewRef, enginePreviewSettings, resumeGeneration) {
@@ -181,6 +186,8 @@ fun CameraPreviewGL(
                 }
                 .pointerInput(Unit) {
                     detectTapGestures(
+                        // 双击由调用方按"两次点击间隔"自行判定：既避免 Compose 双击窗口把单击对焦
+                        // 拖后 300ms，也让判定阈值可调。
                         onLongPress = { offset ->
                             currentOnLongPress(offset.x, offset.y, viewWidth, viewHeight)
                         },
@@ -245,6 +252,7 @@ fun CameraPreviewGL(
                         glSurfaceView.onMeteringUpdated = { w, l -> onMeteringUpdated?.invoke(w, l) }
                         glSurfaceView.onHighlightPointUpdated = { hx, hy -> onHighlightPointUpdated?.invoke(hx, hy) }
                         glSurfaceView.onEyeFocusInputAvailable = onEyeFocusInputAvailable
+                        glSurfaceView.onSubjectTrackInputAvailable = onSubjectTrackInputAvailable
                         glSurfaceView.onFirstPreviewFrame = {
                             if (glSurfaceViewRef === glSurfaceView) {
                                 onFirstPreviewFrame?.invoke()
@@ -352,9 +360,17 @@ fun CameraPreviewGL(
                 )
             }
 
+            // 万物追焦框（自己的矩形标注，不与手动对焦指示器叠加）
+            SubjectTrackOverlay(
+                trackBox = trackBox,
+                isSubjectTracking = isSubjectTracking,
+                isTargetLocked = isSubjectTracking && focusSuccess == true,
+                modifier = Modifier.fillMaxSize()
+            )
+
             // 对焦指示器
             FocusIndicator(
-                position = focusPoint,
+                position = if (isSubjectTracking) null else focusPoint,
                 meteringPosition = meteringPoint,
                 canMoveMeteringPoint = canMoveMeteringPoint,
                 onMeteringPointMove = onMeteringPointMove,

@@ -268,6 +268,9 @@ data class CameraPhysicalInfo(
 enum class FocusPointSource {
     MANUAL,
     EYE,
+
+    /** 万物追焦：双击锁定的任意主体，对焦区域随跟踪框持续更新。 */
+    TRACKING,
 }
 
 data class WhiteBalanceGains(
@@ -332,6 +335,9 @@ data class CameraState(
     val meteringPoint: Pair<Float, Float>? = null,
     val supportsPointMetering: Boolean = false,
     val focusPointSource: FocusPointSource = FocusPointSource.MANUAL,
+    // 万物追焦的归一化跟踪框 (left, top, right, bottom)；null 表示当前没有可见框。
+    val trackBox: FloatArray? = null,
+    val isSubjectTracking: Boolean = false,
     val isFocusLocked: Boolean = false,
     val isFocusing: Boolean = false,
     val focusSuccess: Boolean? = null,

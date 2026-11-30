@@ -241,6 +241,10 @@ private fun CameraParameter.defaultResetValue(): Float? {
     }
 }
 
+/** 万物追焦的双击判定：两次点击的最大时间间隔与位移容差。 */
+private const val SUBJECT_TAP_INTERVAL_MS = 450L
+private const val SUBJECT_TAP_SLOP_PX = 72f
+
 @Composable
 fun CameraScreen(
     viewModel: CameraViewModel,
@@ -266,6 +270,11 @@ fun CameraScreen(
     val focusPeakingEnabled by preferenceValue { it.focusPeakingEnabled }
     val focusMagnifierEnabled by preferenceValue { it.focusMagnifierEnabled }
     val eyeFocusEnabled by preferenceValue { it.eyeFocusEnabled }
+    val cyberFocusEnabled by preferenceValue { it.cyberFocusEnabled }
+    // 自定义双击判定所需的上一次点击状态。
+    var lastSubjectTapAt by remember { mutableLongStateOf(0L) }
+    var lastSubjectTapX by remember { mutableFloatStateOf(0f) }
+    var lastSubjectTapY by remember { mutableFloatStateOf(0f) }
     val keepScreenOn by preferenceValue { it.keepScreenOn }
     val lookSelection by viewModel.lutLookSelection.collectAsState()
     val currentLutId = lookSelection.lutId
@@ -1388,6 +1397,7 @@ fun CameraScreen(
                         viewModel.isEyeFocusRuntimeAvailable &&
                         state.isAutoFocus &&
                         !state.isHyperfocalFocusEnabled &&
+                        state.focusPointSource != FocusPointSource.TRACKING &&
                         (state.focusPoint == null || state.focusPointSource == FocusPointSource.EYE)
                     val showFocusMagnifier = focusMagnifierEnabled &&
                         state.isPreviewActive &&
@@ -1426,6 +1436,8 @@ fun CameraScreen(
                             isFocusLocked = state.isFocusLocked,
                             isFocusing = state.isFocusing,
                             focusSuccess = state.focusSuccess,
+                            trackBox = state.trackBox,
+                            isSubjectTracking = state.isSubjectTracking,
                             meteringMode = state.effectiveMeteringMode,
                             onSurfaceTextureReady = { surfaceTexture ->
                                 previewSurfaceTexture = surfaceTexture
@@ -1437,12 +1449,33 @@ fun CameraScreen(
                                 viewModel.closeCamera(surfaceTexture)
                             },
                             onTap = { x, y, w, h ->
-                                if (state.isFocusLocked) {
-                                    viewModel.unlockFocus()
-                                } else if (activePanel != ActivePanel.NONE) {
-                                    activePanel = ActivePanel.NONE
+                                // 万物追焦：两次点击间隔足够短且位置接近即视为双击锁定，
+                                // 比系统双击窗口更宽容，也不会拖慢单击对焦。
+                                val now = android.os.SystemClock.uptimeMillis()
+                                val isSecondTap = now - lastSubjectTapAt <= SUBJECT_TAP_INTERVAL_MS &&
+                                    kotlin.math.abs(x - lastSubjectTapX) <= SUBJECT_TAP_SLOP_PX &&
+                                    kotlin.math.abs(y - lastSubjectTapY) <= SUBJECT_TAP_SLOP_PX
+                                if (activePanel == ActivePanel.NONE && isSecondTap && cyberFocusEnabled) {
+                                    lastSubjectTapAt = 0L
+                                    viewModel.startSubjectTracking(x, y, w, h)
                                 } else {
-                                    viewModel.focusOnPoint(x, y, w, h)
+                                    lastSubjectTapAt = if (activePanel == ActivePanel.NONE) now else 0L
+                                    lastSubjectTapX = x
+                                    lastSubjectTapY = y
+                                    when {
+                                        activePanel != ActivePanel.NONE -> {
+                                            activePanel = ActivePanel.NONE
+                                        }
+
+                                        // 追焦中单击：结束追焦并回到常规点对焦。
+                                        state.isSubjectTracking -> {
+                                            viewModel.stopSubjectTracking()
+                                            viewModel.focusOnPoint(x, y, w, h)
+                                        }
+
+                                        state.isFocusLocked -> viewModel.unlockFocus()
+                                        else -> viewModel.focusOnPoint(x, y, w, h)
+                                    }
                                 }
                             },
                             onLongPress = { x, y, w, h ->
@@ -1452,6 +1485,7 @@ fun CameraScreen(
                                     viewModel.lockFocusOnPoint(x, y, w, h)
                                 }
                             },
+
                             onHistogramUpdated = { viewModel.handleHistogramUpdate(it) },
                             onMeteringUpdated = { w, l -> viewModel.handleMeteringUpdate(w, l) },
                             onHighlightPointUpdated = { hx, hy ->
@@ -1465,6 +1499,12 @@ fun CameraScreen(
                             } else {
                                 null
                             },
+                            onSubjectTrackInputAvailable =
+                                if (cyberFocusEnabled && state.isSubjectTracking) {
+                                    viewModel::handleSubjectTrackInputUpdate
+                                } else {
+                                    null
+                                },
                             onFirstPreviewFrame = viewModel::onFirstPreviewFrame,
                             onGLSurfaceViewReady = {
                                 previewSurfaceView = it

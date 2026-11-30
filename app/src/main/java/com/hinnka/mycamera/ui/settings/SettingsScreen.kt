@@ -339,6 +339,7 @@ fun SettingsScreen(
     var focusPeakingEnabled by rememberPreference(UserPreferences::focusPeakingEnabled)
     var focusMagnifierEnabled by rememberPreference(UserPreferences::focusMagnifierEnabled)
     val eyeFocusEnabled by preferenceValue { it.eyeFocusEnabled }
+    var cyberFocusEnabled by rememberPreference(UserPreferences::cyberFocusEnabled)
     var showGrid by rememberPreference(UserPreferences::showGrid)
     var shutterSoundEnabled by rememberPreference(UserPreferences::shutterSoundEnabled)
     var vibrationEnabled by rememberPreference(UserPreferences::vibrationEnabled)
@@ -1192,6 +1193,18 @@ fun SettingsScreen(
                             description = stringResource(R.string.settings_eye_focus_description),
                             checked = eyeFocusEnabled,
                             onCheckedChange = viewModel::setEyeFocusEnabled
+                        )
+
+                        HorizontalDivider(
+                            color = Color.White.copy(alpha = 0.1f),
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+
+                        SwitchSettingItem(
+                            title = stringResource(R.string.settings_cyber_focus),
+                            description = stringResource(R.string.settings_cyber_focus_summary),
+                            checked = cyberFocusEnabled,
+                            onCheckedChange = { cyberFocusEnabled = it }
                         )
                     }
 

@@ -167,6 +167,7 @@ class UserPreferences internal constructor(
     var showHistogram by bool("show_histogram", true)
     var showGrid by bool("show_grid", false)  // 网格线显示
     var eyeFocusEnabled by bool("eye_focus_enabled", false)  // MediaPipe 人眼对焦
+    var cyberFocusEnabled by bool("cyber_focus_enabled", true)  // 万物追焦：双击任意主体锁定并持续跟随
     var shutterSoundEnabled by bool("shutter_sound_enabled", true)  // 快门声音
     var vibrationEnabled by bool("vibration_enabled", true)  // 拍摄震动
     var keepScreenOn by bool("keep_screen_on", false)  // 屏幕常亮

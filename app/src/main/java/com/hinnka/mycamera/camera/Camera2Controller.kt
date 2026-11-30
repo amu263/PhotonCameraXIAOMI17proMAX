@@ -7447,18 +7447,18 @@ class Camera2Controller(private val context: Context) {
             return
         }
         if (
-            source == FocusPointSource.EYE &&
+            source != FocusPointSource.MANUAL &&
             !_state.value.supportsPointAutoFocus
         ) {
-            PLog.d(TAG, "Ignoring eye-focus AF trigger on a fixed-focus camera")
+            PLog.d(TAG, "Ignoring tracked-target AF trigger on a fixed-focus camera: source=$source")
             return
         }
         if (
             source == FocusPointSource.EYE &&
             _state.value.focusPoint != null &&
-            _state.value.focusPointSource == FocusPointSource.MANUAL
+            _state.value.focusPointSource != FocusPointSource.EYE
         ) {
-            PLog.d(TAG, "Ignoring stale eye-focus update while manual point focus is active")
+            PLog.d(TAG, "Ignoring stale eye-focus update while another focus target is active")
             return
         }
         val openCameraId = getActiveOpenCameraId()
@@ -7488,8 +7488,18 @@ class Camera2Controller(private val context: Context) {
                 meteringPoint = if (preserveMeteringPoint) _state.value.meteringPoint else null,
                 focusPointSource = source,
                 isFocusLocked = lockFocus,
-                isFocusing = triggerFocus,
-                focusSuccess = null
+                // 追焦的常规区域更新既没有触发 AF，也不应打断正在进行的那次 AF 结果回调。
+                isFocusing = if (!triggerFocus && source == FocusPointSource.TRACKING) {
+                    _state.value.isFocusing
+                } else {
+                    triggerFocus
+                },
+                // 追焦的常规区域更新不会重新触发 AF，因此保留上一次的 AF 结果供 UI 提示使用。
+                focusSuccess = if (!triggerFocus && source == FocusPointSource.TRACKING) {
+                    _state.value.focusSuccess
+                } else {
+                    null
+                }
             )
             // AF 区域保持为可见画面的 10%，避免 SCALER_CROP_REGION 变焦后区域相对画面膨胀。
             val afRect = PreviewMeteringMapper.buildCenteredRegion(
@@ -7522,6 +7532,12 @@ class Camera2Controller(private val context: Context) {
             val afMode = CaptureRequest.CONTROL_AF_MODE_AUTO
             _state.value = _state.value.copy(currentAfMode = afMode)
             if (!triggerFocus) {
+                if (source == FocusPointSource.TRACKING && !_state.value.isFocusing) {
+                    // 追焦的常规更新只移动 AF 区域：单次 AF 完成之后回到连续 AF，
+                    // 让相机在更新的区域上持续追焦，避免每次更新都重触发造成镜头反复扫描。
+                    // 单次 AF 仍在扫描时保持原 AF 模式，避免切换模式打断这次对焦。
+                    applyAutoFocusSettings(builder, _state.value)
+                }
                 updatePreview()
             } else if (!submitOneShotAfTrigger(afMode, "point focus")) {
                 PLog.w(TAG, "Unable to submit point-focus AF trigger")
@@ -7549,6 +7565,7 @@ class Camera2Controller(private val context: Context) {
         if (!normX.isFinite() || !normY.isFinite()) return
         val currentState = _state.value
         if (!currentState.isAutoFocus) return
+        if (currentState.focusPointSource == FocusPointSource.TRACKING) return
         if (currentState.focusPoint != null && currentState.focusPointSource == FocusPointSource.MANUAL) {
             return
         }
@@ -7566,8 +7583,9 @@ class Camera2Controller(private val context: Context) {
             handler.post { cancelEyeFocus(reason) }
             return
         }
-        if (_state.value.focusPointSource != FocusPointSource.EYE) return
-        PLog.d(TAG, "Cancel eye focus: $reason")
+        // 同时服务于人眼对焦与万物追焦：两者都是"点对焦目标"，取消后回到连续对焦。
+        if (_state.value.focusPointSource == FocusPointSource.MANUAL) return
+        PLog.d(TAG, "Cancel point focus target: source=${_state.value.focusPointSource} reason=$reason")
         if (isCaptureFocusFrozen || !_state.value.supportsPointAutoFocus) {
             clearPointFocusState()
             return
@@ -7585,10 +7603,63 @@ class Camera2Controller(private val context: Context) {
         }
     }
 
+    /** 人眼 / 主体追焦的目标仍在持续更新时，场景变化检测不应把点对焦恢复成全画面连续对焦。 */
     private fun isEyeTargetRecentlySeen(): Boolean {
-        return _state.value.focusPointSource == FocusPointSource.EYE &&
+        return _state.value.focusPointSource != FocusPointSource.MANUAL &&
             eyeTargetLastSeenElapsedMs > 0L &&
             SystemClock.elapsedRealtime() - eyeTargetLastSeenElapsedMs <= EYE_TARGET_RECENT_MS
+    }
+
+    /**
+     * 启动万物追焦：记录目标归一化坐标并立即改写 AF 区域（不触发 AF，等跟踪器锁定后的第一次驱动再触发）。
+     * UI 侧的 trackBox 由 [updateSubjectTrackState] 更新。
+     */
+    fun beginSubjectTracking(normX: Float, normY: Float, previewViewAspectRatio: Float?) {
+        val handler = cameraHandler
+        if (handler != null && Looper.myLooper() != handler.looper) {
+            handler.post { beginSubjectTracking(normX, normY, previewViewAspectRatio) }
+            return
+        }
+        if (!normX.isFinite() || !normY.isFinite()) return
+        if (!_state.value.isAutoFocus) {
+            PLog.d(TAG, "Ignoring subject tracking start while manual focus is active")
+            return
+        }
+        _state.value = _state.value.copy(
+            isSubjectTracking = true,
+            trackBox = null,
+        )
+        focusOnNormalizedPoint(
+            normX = normX.coerceIn(0f, 1f),
+            normY = normY.coerceIn(0f, 1f),
+            source = FocusPointSource.TRACKING,
+            lockFocus = true,
+            previewViewAspectRatio = previewViewAspectRatio,
+            preserveMeteringPoint = true,
+            triggerFocus = false,
+        )
+        PLog.d(TAG, "Begin subject tracking: norm=(${normX.coerceIn(0f, 1f)}, ${normY.coerceIn(0f, 1f)})")
+    }
+
+    /**
+     * 更新万物追焦的 UI 状态。[box] 为归一化 left/top/right/bottom，null 表示目标当前不可见。
+     */
+    fun updateSubjectTrackState(box: FloatArray?, isTracking: Boolean) {
+        val handler = cameraHandler
+        if (handler != null && Looper.myLooper() != handler.looper) {
+            handler.post { updateSubjectTrackState(box, isTracking) }
+            return
+        }
+        val current = _state.value
+        if (!isTracking) {
+            if (!current.isSubjectTracking && current.trackBox == null) return
+            _state.value = current.copy(trackBox = null, isSubjectTracking = false)
+            return
+        }
+        // 已被其它路径（镜头切换、手动对焦、退出追焦）取消后，迟到的跟踪结果直接丢弃。
+        if (!current.isSubjectTracking) return
+        val sanitized = box?.takeIf { it.size >= 4 }
+        _state.value = current.copy(trackBox = sanitized)
     }
 
 // ==================== 其他设置 ====================

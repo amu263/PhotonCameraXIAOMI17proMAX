@@ -203,6 +203,10 @@
     <string name="settings_focus_lens_group_lens_selection">Lens Selection</string>
     <string name="settings_eye_focus">Human Eye AF</string>
     <string name="settings_eye_focus_description">Detect faces and prioritize a stable eye for autofocus</string>
+    <string name="settings_cyber_focus">CyberFocus</string>
+    <string name="settings_cyber_focus_summary">Double-tap any subject to lock focus, then keep tracking it while it moves</string>
+    <string name="cyber_focus_tracking">Tracking</string>
+    <string name="cyber_focus_locked">Locked</string>
     <string name="settings_focus_lens_group_virtual_lens_depth">Virtual Lens &amp; Depth</string>
     <string name="settings_focus_lens_group_lens_discovery">Lens Discovery</string>
     <string name="settings_focus_lens_group_camera2_extensions">Camera2 Extensions</string>

@@ -66,6 +66,7 @@ import com.hinnka.mycamera.ml.DepthModelManager
 import com.hinnka.mycamera.phantom.PhantomWidgetProvider
 import com.hinnka.mycamera.preview.EyeFocusPreviewFrame
 import com.hinnka.mycamera.preview.PreviewEyeFocusProcessor
+import com.hinnka.mycamera.preview.PreviewSubjectTrackProcessor
 import com.hinnka.mycamera.processor.CaptureProcessingQueue
 import com.hinnka.mycamera.processor.RawBurstFrameRole
 import com.hinnka.mycamera.processor.MgcSpatialOutputMode
@@ -716,6 +717,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     private val userPreferencesRepository = contentRepository.userPreferencesRepository
     private val previewEyeFocusProcessor = PreviewEyeFocusProcessor(application)
+    private val previewSubjectTrackProcessor = PreviewSubjectTrackProcessor()
 
     // 计费管理器
     private val billingManager = com.hinnka.mycamera.billing.BillingManagerImpl(application)
@@ -1797,6 +1799,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         private set
     private var lastEyeFocusTriggerPoint: Pair<Float, Float>? = null
     private var lastEyeFocusTriggerElapsedMs = 0L
+    /** 万物追焦启动时的取景框宽高比，用于把归一化坐标映射回 AF 区域。 */
+    private var subjectTrackViewAspectRatio: Float? = null
 
     // 保存当前的 SurfaceTexture 以便切换摄像头时重用
     private var currentSurfaceTexture: SurfaceTexture? = null
@@ -1886,6 +1890,34 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         previewEyeFocusProcessor.onError = { error ->
             PLog.e(TAG, "Human eye autofocus inference failed", error)
         }
+        previewSubjectTrackProcessor.onTrackState = { trackState ->
+            cameraController.updateSubjectTrackState(trackState.box, trackState.isTracking)
+        }
+        previewSubjectTrackProcessor.onFocusDrive = { normX, normY, triggerAf ->
+            viewModelScope.launch(Dispatchers.Main.immediate) {
+                handleSubjectTrackFocusDrive(normX, normY, triggerAf)
+            }
+        }
+        previewSubjectTrackProcessor.onTargetLost = {
+            // 主体出镜：先释放点对焦回到连续对焦，跟踪器继续全帧找回，找回后重新锁定。
+            PLog.d(TAG, "CyberFocus subject left the frame, waiting for it to return")
+            cameraController.cancelEyeFocus("subject_track_lost")
+        }
+        previewSubjectTrackProcessor.onTrackingEnded = {
+            viewModelScope.launch(Dispatchers.Main.immediate) {
+                stopSubjectTracking(cancelCameraFocus = true, reason = "give_up")
+            }
+        }
+        previewSubjectTrackProcessor.onError = { error ->
+            PLog.e(TAG, "CyberFocus subject tracking failed", error)
+        }
+        viewModelScope.launch {
+            userPreferencesRepository.flow { it.cyberFocusEnabled }.collect { enabled ->
+                if (!enabled) {
+                    stopSubjectTracking(cancelCameraFocus = true, reason = "disabled")
+                }
+            }
+        }
         viewModelScope.launch {
             userPreferencesRepository.flow { it.eyeFocusEnabled }.collect { enabled ->
                 if (enabled && isEyeFocusRuntimeAvailable) {
@@ -1912,6 +1944,16 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 ) {
                     previewEyeFocusProcessor.resetTracking()
                     resetEyeFocusTracking(cancelCameraFocus = true, reason = "camera_state_changed")
+                }
+                if (
+                    cameraState.isSubjectTracking &&
+                    (
+                        !cameraState.isPreviewActive ||
+                            !cameraState.isAutoFocus ||
+                            cameraState.isHyperfocalFocusEnabled
+                    )
+                ) {
+                    stopSubjectTracking(cancelCameraFocus = true, reason = "camera_state_changed")
                 }
             }
         }
@@ -4525,6 +4567,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             cameraState.isAutoFocus &&
             !cameraState.isHyperfocalFocusEnabled &&
             !cameraState.isCapturing &&
+            cameraState.focusPointSource != FocusPointSource.TRACKING &&
             (cameraState.focusPoint == null || cameraState.focusPointSource == FocusPointSource.EYE)
         if (!acceptsEyeFocus) {
             frame.bitmap.recycle()
@@ -4553,6 +4596,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             !cameraState.isAutoFocus ||
             cameraState.isHyperfocalFocusEnabled ||
             cameraState.isCapturing ||
+            cameraState.focusPointSource == FocusPointSource.TRACKING ||
             (cameraState.focusPoint != null && cameraState.focusPointSource == FocusPointSource.MANUAL)
         ) {
             return
@@ -4596,6 +4640,89 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         if (cancelCameraFocus) {
             cameraController.cancelEyeFocus(reason)
         }
+    }
+
+    // ==================== 万物追焦（CyberFocus） ====================
+
+    /**
+     * 双击取景框启动 / 切换万物追焦目标。
+     * 坐标换算与点按对焦一致：normX = x / viewWidth，normY = y / viewHeight。
+     */
+    fun startSubjectTracking(x: Float, y: Float, viewWidth: Int, viewHeight: Int) {
+        if (viewWidth <= 0 || viewHeight <= 0) return
+        if (!userPreferencesRepository.current.cyberFocusEnabled) return
+        val cameraState = state.value
+        if (
+            !cameraState.isPreviewActive ||
+            !cameraState.isAutoFocus ||
+            cameraState.isHyperfocalFocusEnabled ||
+            cameraState.isCapturing
+        ) {
+            return
+        }
+        if (!cameraState.supportsPointAutoFocus) {
+            PLog.d(TAG, "Ignoring CyberFocus start on a camera without point autofocus")
+            return
+        }
+        val normX = x / viewWidth
+        val normY = y / viewHeight
+        if (!normX.isFinite() || !normY.isFinite()) return
+        subjectTrackViewAspectRatio = viewWidth.toFloat() / viewHeight
+        // 人眼对焦与主体追焦都要改写 AF 区域，同一时刻只能有一个生效。
+        previewEyeFocusProcessor.resetTracking()
+        resetEyeFocusTracking(cancelCameraFocus = true, reason = "subject_track")
+        cameraController.beginSubjectTracking(normX, normY, subjectTrackViewAspectRatio)
+        previewSubjectTrackProcessor.startTracking(normX, normY)
+        PLog.d(TAG, "CyberFocus lock requested: norm=($normX, $normY)")
+    }
+
+    /** 结束万物追焦；cancelCameraFocus 为 true 时同时把点对焦恢复成连续对焦。 */
+    fun stopSubjectTracking(cancelCameraFocus: Boolean = true, reason: String = "user") {
+        previewSubjectTrackProcessor.stopTracking()
+        if (cancelCameraFocus) {
+            cameraController.cancelEyeFocus("subject_track_$reason")
+        }
+        cameraController.updateSubjectTrackState(null, false)
+    }
+
+    /** 预览帧入口：帧所有权交给处理器，处理器始终负责 recycle。 */
+    fun handleSubjectTrackInputUpdate(frame: EyeFocusPreviewFrame) {
+        val cameraState = state.value
+        val acceptsTracking = userPreferencesRepository.current.cyberFocusEnabled &&
+            cameraState.isSubjectTracking &&
+            cameraState.isPreviewActive
+        if (!acceptsTracking) {
+            frame.bitmap.recycle()
+            return
+        }
+        previewSubjectTrackProcessor.processFrame(frame)
+    }
+
+    /**
+     * 把跟踪器的归一化中心点推给相机。
+     * 只有锁定 / 找回瞬间才触发一次 AF；其余更新只移动 AF 区域并保持连续对焦模式。
+     */
+    private fun handleSubjectTrackFocusDrive(normX: Float, normY: Float, triggerAf: Boolean) {
+        val cameraState = state.value
+        if (
+            !cameraState.isSubjectTracking ||
+            !cameraState.isAutoFocus ||
+            cameraState.isHyperfocalFocusEnabled ||
+            !cameraState.supportsPointAutoFocus
+        ) {
+            return
+        }
+        // AF 正在扫描时不再叠加触发，避免来回抖镜头；AF 区域更新照常下发。
+        val triggerFocus = triggerAf && !cameraState.isFocusing
+        cameraController.focusOnNormalizedPoint(
+            normX = normX,
+            normY = normY,
+            source = FocusPointSource.TRACKING,
+            lockFocus = true,
+            previewViewAspectRatio = subjectTrackViewAspectRatio,
+            preserveMeteringPoint = true,
+            triggerFocus = triggerFocus,
+        )
     }
 
     fun setFrame(frameId: String?) {
@@ -6468,6 +6595,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         cameraReopenJob?.cancel()
         cameraErrorRecoveryJob?.cancel()
         previewEyeFocusProcessor.close()
+        previewSubjectTrackProcessor.close()
         locationManager.stopUpdates()
         cameraController.release()
         contentRepository.lutManager.clearCache()

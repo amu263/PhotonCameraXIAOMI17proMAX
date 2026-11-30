@@ -67,6 +67,9 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         private const val BYTES_PER_SHORT = 2
         private const val DEFAULT_PREVIEW_CAPTURE_MAX_LONG_EDGE = 1080
         private const val EYE_FOCUS_SAMPLE_MAX_LONG_EDGE = 480
+        // 万物追焦只需要低分辨率灰度帧：更小的回读体积、固定 30fps 采样。
+        private const val SUBJECT_TRACK_SAMPLE_MAX_LONG_EDGE = 240
+        private const val SUBJECT_TRACK_SAMPLE_INTERVAL_NS = 33_000_000L
         private const val EYE_FOCUS_MAX_SAMPLE_FPS = 30L
         private const val EYE_FOCUS_MIN_SAMPLE_INTERVAL_NS =
             (1_000_000_000L + EYE_FOCUS_MAX_SAMPLE_FPS - 1L) / EYE_FOCUS_MAX_SAMPLE_FPS
@@ -323,6 +326,12 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
 
     @Volatile
     var onEyeFocusInputAvailable: ((EyeFocusPreviewFrame) -> Unit)? = null
+
+    /** 万物追焦的预览帧回调；复用 EyeFocusPreviewFrame 作为灰度帧载体。 */
+    @Volatile
+    var onSubjectTrackInputAvailable: ((EyeFocusPreviewFrame) -> Unit)? = null
+
+    private var lastSubjectTrackSampleTimeNanos = 0L
 
     private val eyeFocusTimingLock = Any()
     @Volatile
@@ -1396,6 +1405,7 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         val filmGrainEnabled = fullPostProcess && filmGrain > 0.001f && !preLogFilmGrainEnabled
         val postProcessEffectEnabled = hdfEnabled || halationEnabled || bloomEnabled || softLightEnabled
         val eyeFocusSamplingNeeded = onEyeFocusInputAvailable != null && !isEyeFocusBusy
+        val subjectTrackSamplingNeeded = onSubjectTrackInputAvailable != null
         val hasBaselineLayer = hasBaselineLayer() && !suppressBaselineLayerForVideoLog
         val hasCreativeLayer = hasCreativeLayer()
         val hasDualLayer = hasBaselineLayer && hasCreativeLayer
@@ -1405,6 +1415,7 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
             clarityEnabled ||
             filmGrainEnabled ||
             eyeFocusSamplingNeeded ||
+            subjectTrackSamplingNeeded ||
             hasDualLayer ||
             (!isAutoFocus && focusPeakingEnabled)
         if (requestedFbo && !isMainFboReady(viewportWidth, viewportHeight)) {
@@ -1605,6 +1616,34 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
                         bitmap.recycle()
                     } else {
                         isEyeFocusBusy = true
+                        callback(
+                            EyeFocusPreviewFrame(
+                                bitmap = bitmap,
+                                sampleStartedAtNanos = sampleTimeNanos,
+                                captureDurationNanos =
+                                    (SystemClock.elapsedRealtimeNanos() - sampleTimeNanos)
+                                        .coerceAtLeast(0L),
+                            )
+                        )
+                    }
+                }
+            }
+
+            // 万物追焦采样：帧率固定，丢弃由处理器自行完成（处理耗时通常 < 3ms）。
+            if (
+                cameraFrameUpdated &&
+                subjectTrackSamplingNeeded &&
+                sampleTimeNanos - lastSubjectTrackSampleTimeNanos >= SUBJECT_TRACK_SAMPLE_INTERVAL_NS
+            ) {
+                lastSubjectTrackSampleTimeNanos = sampleTimeNanos
+                capturePreviewFrame(
+                    maxLongEdge = SUBJECT_TRACK_SAMPLE_MAX_LONG_EDGE,
+                    source = PreviewCaptureSource.Original,
+                ) { bitmap ->
+                    val callback = onSubjectTrackInputAvailable
+                    if (callback == null) {
+                        bitmap.recycle()
+                    } else {
                         callback(
                             EyeFocusPreviewFrame(
                                 bitmap = bitmap,
@@ -3806,6 +3845,8 @@ class LutRenderer(context: Context) : GLSurfaceView.Renderer {
         currentLutConfig = null
         currentBaselineLutConfig = null
         onEyeFocusInputAvailable = null
+        onSubjectTrackInputAvailable = null
+        lastSubjectTrackSampleTimeNanos = 0L
         isEyeFocusBusy = false
         resetEyeFocusTiming()
         onRequestRender = null

@@ -72,6 +72,21 @@ class CameraGLSurfaceView @JvmOverloads constructor(
             }
         }
 
+    /** 万物追焦预览帧回调，帧的所有权交给回调方（未消费时必须 recycle）。 */
+    var onSubjectTrackInputAvailable: ((EyeFocusPreviewFrame) -> Unit)? = null
+        set(value) {
+            field = value
+            renderer.onSubjectTrackInputAvailable = if (value == null) {
+                null
+            } else {
+                { frame ->
+                    post {
+                        field?.invoke(frame) ?: frame.bitmap.recycle()
+                    }
+                }
+            }
+        }
+
     var onSurfaceReady: ((Surface) -> Unit)? = null
     var onSurfaceDestroyed: (() -> Unit)? = null
     var onFirstPreviewFrame: (() -> Unit)? = null

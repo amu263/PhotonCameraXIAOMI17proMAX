@@ -188,6 +188,10 @@
     <string name="settings_focus_lens_group_lens_selection">镜头选择</string>
     <string name="settings_eye_focus">人眼对焦</string>
     <string name="settings_eye_focus_description">检测画面中的人脸，并优先对稳定的人眼进行自动对焦</string>
+    <string name="settings_cyber_focus">万物追焦</string>
+    <string name="settings_cyber_focus_summary">双击任意主体锁定对焦，移动中持续跟随，出镜后仍可找回</string>
+    <string name="cyber_focus_tracking">追焦中</string>
+    <string name="cyber_focus_locked">已锁定</string>
     <string name="settings_focus_lens_group_virtual_lens_depth">虚拟镜头与景深</string>
     <string name="settings_focus_lens_group_lens_discovery">镜头发现</string>
     <string name="settings_focus_lens_group_camera2_extensions">Camera2 扩展</string>
