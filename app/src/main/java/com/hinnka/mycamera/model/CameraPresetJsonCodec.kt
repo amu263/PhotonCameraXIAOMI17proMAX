@@ -279,6 +279,7 @@ internal object CameraPresetJsonCodec {
             mirrorFrontCamera = obj.booleanOrNull("mirrorFrontCamera"),
             timerSeconds = obj.intOrNull("timerSeconds"),
             flashMode = obj.stringOrNull("flashMode"),
+            highRes50Mp = obj.booleanOrNull("highRes50Mp"),
         ).normalized()
     }
 

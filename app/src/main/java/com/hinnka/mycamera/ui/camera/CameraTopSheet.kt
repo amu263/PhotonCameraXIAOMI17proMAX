@@ -156,6 +156,8 @@ fun CameraTopSheet(
     onJpgMaxToggle: (Boolean) -> Unit,
     useMultipleExposure: Boolean,
     onMultipleExposureToggle: (Boolean) -> Unit,
+    highRes50MpEnabled: Boolean,
+    onHighRes50MpToggle: (Boolean) -> Unit,
     contentTopPadding: Dp = CameraTopSheetContentTopPadding,
     modifier: Modifier = Modifier,
     visibilityState: MutableTransitionState<Boolean>? = null
@@ -308,6 +310,13 @@ fun CameraTopSheet(
                             title = stringResource(R.string.settings_ultra_hdr_gain_map),
                             checked = ultraHdrEnabled,
                             onCheckedChange = onUltraHdrToggle,
+                            modifier = itemModifier
+                        )
+                        QuickSettingToggle(
+                            title = stringResource(R.string.settings_high_res_50mp),
+                            checked = highRes50MpEnabled,
+                            onCheckedChange = onHighRes50MpToggle,
+                            enabled = captureMode != CaptureMode.VIDEO,
                             modifier = itemModifier
                         )
                         QuickSettingToggle(

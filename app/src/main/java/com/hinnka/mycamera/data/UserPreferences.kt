@@ -411,6 +411,12 @@ class UserPreferences internal constructor(
         set(value) {
             mutablePreferences()[K.USE_RAW] = value
         }
+    /**
+     * 五千万像素：与预设、LUT、色彩配方完全正交的通用开关。
+     * 开启后强制走 RAW 采集，并由 RAISR 固定 2x 超分输出 8192x6144，
+     * 因此切换镜头或应用任何预设都不会丢失该能力。
+     */
+    var highRes50MpEnabled: Boolean by bool("high_res_50mp_enabled", false)
     /** 多帧降噪固定不启用包围曝光。 */
     val useJpgMaxHdrComposition: Boolean get() = false
     var jpgMultiFrameDenoiseFrameCount: Int by stored({ p ->

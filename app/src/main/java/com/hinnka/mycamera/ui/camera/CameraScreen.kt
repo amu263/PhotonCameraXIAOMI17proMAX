@@ -281,6 +281,7 @@ fun CameraScreen(
     val currentBaselineRecipeParams by viewModel.currentBaselineRecipeParams.collectAsState()
     val categoryOrder by preferenceValue { it.categoryOrder }
     val useJpgMax by preferenceValue { it.useJpgMax }
+    val highRes50MpEnabled by preferenceValue { it.highRes50MpEnabled }
     val multipleExposurePreferred by preferenceValue { it.useMultipleExposure }
     val useMultipleExposure = multipleExposurePreferred && !state.ultraHighResolutionEnabled
     val useRawMax by preferenceValue { it.useRawMax }
@@ -1944,6 +1945,14 @@ fun CameraScreen(
                 contentAlignment = Alignment.Center
             ) {
                 viewfinder()
+                // 镜头提示贴在变焦条正上方：随取景框底部居中，留出与变焦条的安全间距。
+                LensHintOverlay(
+                    cameraInfo = state.getCurrentCameraInfo(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        // 变焦条占据取景框底部约 32dp，提示条必须落在它上方，避免遮挡当前倍率。
+                        .padding(bottom = 52.dp)
+                )
                 MeteringModeFeedback(
                     state = meteringModeFeedback,
                     modifier = if (isXpan) {
@@ -2129,6 +2138,8 @@ fun CameraScreen(
             },
             useMultipleExposure = useMultipleExposure,
             onMultipleExposureToggle = { viewModel.setUseMultipleExposure(it) },
+            highRes50MpEnabled = highRes50MpEnabled,
+            onHighRes50MpToggle = { viewModel.setHighRes50MpEnabled(it) },
             contentTopPadding = CameraTopBarBaseTopPadding + topSafePadding
         )
 

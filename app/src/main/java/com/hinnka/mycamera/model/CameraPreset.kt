@@ -223,24 +223,66 @@ data class CameraPreset(
                 effects = EffectParams.DEFAULT,
                 isBuiltIn = true
             ),
+            // 徕卡一瞬：复刻 LEICA M9 的 CCD 质感。浓郁色彩 + 压暗高光 + 轻微暗角，
+            // 3:2 全画幅画幅与徕卡限定水印，同时默认开启五千万像素。
             CameraPreset(
                 id = "builtin_leica_m9_moment",
                 name = "builtin_leica_m9_moment",
                 lutId = "leica_m9",
                 colorRecipe = ColorRecipeParams.DEFAULT.copy(
-                    exposure = -0.3f,
-                    saturation = 0.9f,
-                    color = 0.12f,
-                    primaryRedSaturation = 0.06f,
-                    primaryBlueSaturation = 0.04f,
+                    exposure = -0.18f,
+                    contrast = 1.09f,
+                    saturation = 1.02f,
+                    color = 0.17f,
+                    highlights = -0.08f,
+                    shadows = 0.07f,
+                    primaryRedSaturation = 0.07f,
+                    primaryBlueSaturation = 0.05f,
                     masterCurvePoints = floatArrayOf(
-                        0.0f, 0.0f, 0.25f, 0.24f, 0.66f, 0.74f, 1.0f, 1.0f
+                        0.0f, 0.0f, 0.22f, 0.20f, 0.66f, 0.75f, 1.0f, 1.0f
                     )
                 ),
                 effects = EffectParams.DEFAULT.copy(
-                    vignette = -0.2f,
+                    vignette = -0.22f,
                 ),
+                aspectRatio = AspectRatio.RATIO_3_2.name,
                 frameId = "leica",
+                capture = CapturePresetSettings(
+                    highRes50Mp = true,
+                ),
+                isBuiltIn = true
+            ),
+            // 传奇一瞬：不挂徕卡联名水印的"传奇胶片"模拟，暖调负片、抬起暗部、微反差，
+            // 面向非联名机型的同源观感，同样默认五千万像素 + 3:2。
+            CameraPreset(
+                id = "builtin_legendary_moment",
+                name = "builtin_legendary_moment",
+                lutId = "ricoh_negative",
+                colorRecipe = ColorRecipeParams.DEFAULT.copy(
+                    exposure = 0.02f,
+                    contrast = 1.05f,
+                    saturation = 1.06f,
+                    temperature = 0.06f,
+                    color = 0.14f,
+                    highlights = -0.12f,
+                    shadows = 0.14f,
+                    fade = 0.06f,
+                    clarity = 0.08f,
+                    primaryRedSaturation = 0.05f,
+                    primaryBlueSaturation = 0.03f,
+                    masterCurvePoints = floatArrayOf(
+                        0.0f, 0.03f, 0.24f, 0.22f, 0.62f, 0.68f, 1.0f, 0.98f
+                    )
+                ),
+                effects = EffectParams.DEFAULT.copy(
+                    vignette = -0.12f,
+                    filmGrain = 0.08f,
+                ),
+                aspectRatio = AspectRatio.RATIO_3_2.name,
+                frameId = "time",
+                capture = CapturePresetSettings(
+                    highRes50Mp = true,
+                ),
                 isBuiltIn = true
             ),
             CameraPreset(
@@ -331,20 +373,6 @@ data class CameraPreset(
                 frameId = "leica",
                 isBuiltIn = true
             ),
-            // 5000 万像素：专业模式 RAW 采集 + RAISR 2x 超分输出（4096x3072 -> 8192x6144）。
-            CameraPreset(
-                id = "builtin_50mp",
-                name = "builtin_50mp",
-                lutId = "standard",
-                colorRecipe = ColorRecipeParams.DEFAULT,
-                effects = EffectParams.DEFAULT,
-                capture = CapturePresetSettings(
-                    captureMode = PresetCaptureMode.PROFESSIONAL.persistedValue,
-                    rawOutputUpscaleMode = RawOutputUpscaleMode.MGC_RAISR.name,
-                    hdrPlusEnabled = true,
-                ),
-                isBuiltIn = true
-            ),
         )
 
         fun fromJson(json: String): CameraPreset? = CameraPresetJsonCodec.fromJson(json)
@@ -378,12 +406,15 @@ data class CapturePresetSettings(
     val timerSeconds: Int? = null,
     /** 闪光灯模式，见 [PresetFlashMode]。 */
     val flashMode: String? = null,
+    /** 五千万像素高像素输出。 */
+    val highRes50Mp: Boolean? = null,
 ) {
     /** 是否至少声明了一项设置；全为 null 的快照等同于没有拍摄参数。 */
     fun hasValue(): Boolean =
         cameraLensId != null || zoomRatio != null || captureMode != null ||
             rawOutputUpscaleMode != null || hdrPlusEnabled != null ||
-            mirrorFrontCamera != null || timerSeconds != null || flashMode != null
+            mirrorFrontCamera != null || timerSeconds != null || flashMode != null ||
+            highRes50Mp != null
 
     /** 归一化为可持久化的取值；没有任何有效项时返回 null。 */
     fun normalized(): CapturePresetSettings? {
@@ -413,7 +444,8 @@ data class CapturePresetSettings(
             (hdrPlusEnabled == null || hdrPlusEnabled == current.hdrPlusEnabled) &&
             (mirrorFrontCamera == null || mirrorFrontCamera == current.mirrorFrontCamera) &&
             (timerSeconds == null || timerSeconds == current.timerSeconds) &&
-            (flashMode == null || flashMode == current.flashMode)
+            (flashMode == null || flashMode == current.flashMode) &&
+            (highRes50Mp == null || highRes50Mp == current.highRes50Mp)
 
     companion object {
         const val MIN_ZOOM_RATIO = 0.1f

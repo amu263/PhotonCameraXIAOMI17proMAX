@@ -1185,12 +1185,23 @@
     <string name="preset_builtin_leica_m9_moment">徕卡一瞬</string>
     <string name="preset_builtin_leica_classic">徕卡经典</string>
     <string name="preset_builtin_leica_vivid">徕卡生动</string>
-    <string name="preset_builtin_50mp">五千万像素</string>
+    <string name="preset_builtin_legendary_moment">传奇一瞬</string>
+    <string name="settings_high_res_50mp">五千万像素</string>
+    <string name="settings_high_res_50mp_summary">RAW 采集 + 2× 超分，各镜头均输出 8192×6144</string>
     <string name="preset_save">保存</string>
     <string name="preset_reset">重置</string>
     <string name="preset_revert">恢复</string>
     <string name="preset_update">同步保存</string>
     <string name="preset_save_as">另存为</string>
+
+    <!-- 镜头切换提示 -->
+    <string name="lens_hint_ultra_wide">超广角</string>
+    <string name="lens_hint_main">主摄</string>
+    <string name="lens_hint_telephoto">长焦</string>
+    <string name="lens_hint_periscope">潜望长焦</string>
+    <string name="lens_hint_front">前置</string>
+    <string name="lens_hint_format">%1$s× %2$s</string>
+
     <string name="preset_editor_title">编辑拍摄预设</string>
     <string name="preset_new_preset_default">新预设</string>
     <string name="preset_name_label">预设名称</string>

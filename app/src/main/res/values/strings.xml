@@ -1204,12 +1204,22 @@
     <string name="preset_builtin_leica_m9_moment">Leica Moment</string>
     <string name="preset_builtin_leica_classic">Leica Classic</string>
     <string name="preset_builtin_leica_vivid">Leica Vibrant</string>
-    <string name="preset_builtin_50mp">50MP Ultra Detail</string>
+    <string name="preset_builtin_legendary_moment">Legendary Moment</string>
+    <string name="settings_high_res_50mp">50MP Ultra Pixel</string>
+    <string name="settings_high_res_50mp_summary">RAW capture with 2x super resolution, every lens outputs 8192×6144</string>
     <string name="preset_save">Save</string>
     <string name="preset_reset">Reset</string>
     <string name="preset_revert">Revert</string>
     <string name="preset_update">Update</string>
     <string name="preset_save_as">Save As</string>
+
+    <!-- Lens hint overlay shown when the active lens changes -->
+    <string name="lens_hint_ultra_wide">Ultra Wide</string>
+    <string name="lens_hint_main">Main</string>
+    <string name="lens_hint_telephoto">Telephoto</string>
+    <string name="lens_hint_periscope">Periscope Telephoto</string>
+    <string name="lens_hint_front">Front</string>
+    <string name="lens_hint_format">%1$s× %2$s</string>
 
     <!-- Preset Editor & Management Extensions -->
     <string name="preset_editor_title">Edit Preset</string>

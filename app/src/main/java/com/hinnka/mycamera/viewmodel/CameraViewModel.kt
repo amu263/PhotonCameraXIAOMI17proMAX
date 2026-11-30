@@ -291,13 +291,15 @@ private data class PresetLiveState(
             captureMode = PresetCaptureMode.fromState(
                 captureMode = captureMode,
                 ultraHighResolution = ultraHighResolutionEnabled,
-                useRaw = useRaw,
+                // 五千万像素由独立字段表达，不把预设强行钉在专业模式上。
+                useRaw = useRaw && !prefs.highRes50MpEnabled,
             ).persistedValue,
             rawOutputUpscaleMode = prefs.rawOutputUpscaleMode.name,
             hdrPlusEnabled = prefs.useRawMax,
             mirrorFrontCamera = prefs.mirrorFrontCamera,
             timerSeconds = timerSeconds,
             flashMode = PresetFlashMode.fromStateValue(flashMode).persistedValue,
+            highRes50Mp = prefs.highRes50MpEnabled,
         )
 
     companion object {
@@ -1096,6 +1098,16 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             desiredUseRaw = hdrPlusEnabled
             if (hdrPlusEnabled) desiredUseJpgMax = false
         }
+        // 用户或预设本身对 RAW 的意图；五千万像素开关只在其上做正交覆盖，不写回该意图。
+        val userDesiredUseRaw = desiredUseRaw
+        // 预设可以显式声明五千万像素；未声明时沿用全局开关状态。
+        val highRes50Mp = presetCapture?.highRes50Mp ?: prefs.highRes50MpEnabled
+        if (highRes50Mp) {
+            // 五千万像素：强制 RAW 采集，输出端由 RAISR 固定 2x 超分到 8192x6144。
+            desiredUseRaw = true
+            desiredUseJpgMax = false
+            desiredUseMultipleExposure = false
+        }
         // 专业模式与 HDR+ 是同一个拍摄能力，不再保留可独立关闭的状态。
         desiredUseRawMax = desiredUseRaw
         val activeUseJpgMax = desiredUseJpgMax && !desiredUseRaw
@@ -1122,7 +1134,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val targetAspectRatio = update.aspectRatio?.value
         val needsCameraReopen =
             targetAspectRatio != null && targetAspectRatio != currentState.aspectRatio ||
-                desiredUseRaw != prefs.useRaw ||
+                userDesiredUseRaw != prefs.useRaw ||
                 desiredMultiFrameOutputScale != currentState.multiFrameOutputScale || ultraModeWillChange
 
         val preset = update.preset?.value
@@ -1148,7 +1160,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             cameraController.setUseMultipleExposure(desiredUseMultipleExposure)
         }
 
-        if (update.useRaw != null || desiredUseRaw != prefs.useRaw) {
+        if (update.useRaw != null || desiredUseRaw != (prefs.useRaw || highRes50Mp)) {
             cameraController.setUseRaw(
                 enabled = desiredUseRaw,
                 // This transaction already performs the required reopen below. Avoid a
@@ -1251,7 +1263,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 activePresetId = preset?.id
             }
             update.aspectRatio?.let { aspectRatio = it.value.name }
-            if (update.useRaw != null || desiredUseRaw != prefs.useRaw) useRaw = desiredUseRaw
+            if (update.useRaw != null || userDesiredUseRaw != prefs.useRaw) useRaw = userDesiredUseRaw
             if (update.useJpgMax != null || desiredUseJpgMax != prefs.useJpgMax) useJpgMax = desiredUseJpgMax
             if (update.useRawMax != null || desiredUseRawMax != prefs.useRawMax) useRawMax = desiredUseRawMax
             update.ultraHdrGainMapEnabled?.let { ultraHdrGainMapEnabled = it.value }
@@ -1288,13 +1300,24 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 rawBaselineLutId = it.value
                 rawBaselineLutConfigured = true
             }
-            presetCapture?.rawOutputUpscaleMode?.let { name ->
-                rawOutputUpscaleMode = RawOutputUpscaleMode.fromName(name)
+            // 五千万像素开关优先：任何预设都不能把超分算法改回非 2x 实现。
+            if (highRes50Mp) {
+                rawOutputUpscaleMode = RawOutputUpscaleMode.MGC_RAISR
+            } else {
+                presetCapture?.rawOutputUpscaleMode?.let { name ->
+                    rawOutputUpscaleMode = RawOutputUpscaleMode.fromName(name)
+                }
             }
             presetCapture?.mirrorFrontCamera?.let { mirrorFrontCamera = it }
+            // 预设声明五千万像素时同步全局开关与超分倍率，开关与预设始终保持同一份状态。
+            presetCapture?.highRes50Mp?.let { enabled ->
+                highRes50MpEnabled = enabled
+                rawMaxOutputScale = if (enabled) 2f else 1f
+                if (enabled) useJpgMax = false
+            }
         }
         // RAW 超分算法会锁定输出倍率，写入偏好后必须重新下发给相机才生效。
-        if (presetCapture?.rawOutputUpscaleMode != null) {
+        if (presetCapture?.rawOutputUpscaleMode != null || presetCapture?.highRes50Mp != null) {
             val latestPrefs = userPreferencesRepository.userPreferences.first()
             cameraController.setMultiFrameOutputScale(
                 resolveMultiFrameOutputScale(
@@ -4791,6 +4814,37 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             applyCameraFeatureUpdate(
                 CameraFeatureUpdate(useRaw = SettingValue(useRaw))
             )
+        }
+    }
+
+    /**
+     * 五千万像素通用开关。
+     *
+     * 与预设、LUT、色彩配方完全正交：开启后任何镜头（超广角 / 主摄 / 潜望 / 前摄）都强制走 RAW 采集，
+     * 并由 RAISR 固定 2x 超分输出 8192x6144。之后再应用别的预设，拍摄参数只会改变画面风格，
+     * 高像素能力保持开启。
+     */
+    fun setHighRes50MpEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.update {
+                highRes50MpEnabled = enabled
+                // RAISR 自带固定 2x 倍率；关闭时连同上一次锁定的输出倍率一起复位。
+                rawOutputUpscaleMode = if (enabled) {
+                    RawOutputUpscaleMode.MGC_RAISR
+                } else {
+                    RawOutputUpscaleMode.LANCZOS3
+                }
+                rawMaxOutputScale = if (enabled) 2f else 1f
+                if (enabled) {
+                    // RAW 与 JPGmax 互斥，RAW 是五千万像素的前提。
+                    useJpgMax = false
+                    useRaw = true
+                }
+            }
+            val prefs = userPreferencesRepository.latest()
+            cameraController.setUseRaw(enabled || prefs.useRaw)
+            cameraController.setMultiFrameOutputScale(prefs.rawMaxOutputScale)
+            applyCameraFeatureUpdate(CameraFeatureUpdate())
         }
     }
 
