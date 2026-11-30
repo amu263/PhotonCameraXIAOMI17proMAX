@@ -27,3 +27,7 @@ __pycache__
 /scripts/colorfm_tflite/out
 /scripts/ffdnet_denoise_tflite/out
 /tools/dcp_lut/output
+
+# Local release signing material
+*.keystore
+
