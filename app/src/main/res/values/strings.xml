@@ -1202,6 +1202,9 @@
     <string name="preset_builtin_monochrome">Monochrome</string>
     <string name="preset_builtin_cinematic">Cinematic</string>
     <string name="preset_builtin_leica_m9_moment">Leica Moment</string>
+    <string name="preset_builtin_leica_classic">Leica Classic</string>
+    <string name="preset_builtin_leica_vivid">Leica Vibrant</string>
+    <string name="preset_builtin_50mp">50MP Ultra Detail</string>
     <string name="preset_save">Save</string>
     <string name="preset_reset">Reset</string>
     <string name="preset_revert">Revert</string>
@@ -1233,6 +1236,11 @@
     <string name="preset_import_partial">Imported %1$d presets; %2$d failed</string>
     <string name="preset_export_success">Preset exported successfully</string>
     <string name="preset_export_failed">Failed to export preset</string>
+
+    <!-- Preset Quick Switch -->
+    <string name="preset_quick_slot_empty">Bind preset</string>
+    <string name="preset_quick_slot_clear">Clear slot</string>
+    <string name="preset_quick_slot_manage">Manage presets</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_description">Choose the language used by the app</string>
     <string name="settings_language_system">Follow system</string>

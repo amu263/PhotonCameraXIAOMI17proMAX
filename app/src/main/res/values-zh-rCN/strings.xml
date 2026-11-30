@@ -1183,6 +1183,9 @@
     <string name="preset_builtin_monochrome">黑白纪实</string>
     <string name="preset_builtin_cinematic">电影宽幅</string>
     <string name="preset_builtin_leica_m9_moment">徕卡一瞬</string>
+    <string name="preset_builtin_leica_classic">徕卡经典</string>
+    <string name="preset_builtin_leica_vivid">徕卡生动</string>
+    <string name="preset_builtin_50mp">五千万像素</string>
     <string name="preset_save">保存</string>
     <string name="preset_reset">重置</string>
     <string name="preset_revert">恢复</string>
@@ -1212,6 +1215,11 @@
     <string name="preset_import_partial">成功导入 %1$d 个预设，%2$d 个失败</string>
     <string name="preset_export_success">预设导出成功</string>
     <string name="preset_export_failed">预设导出失败</string>
+
+    <!-- Preset Quick Switch -->
+    <string name="preset_quick_slot_empty">绑定预设</string>
+    <string name="preset_quick_slot_clear">清除槽位</string>
+    <string name="preset_quick_slot_manage">管理预设</string>
     <string name="settings_language">语言</string>
     <string name="settings_language_description">选择 App 使用的语言</string>
     <string name="settings_language_system">跟随系统</string>

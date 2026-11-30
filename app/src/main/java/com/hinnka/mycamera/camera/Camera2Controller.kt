@@ -143,6 +143,9 @@ class Camera2Controller(private val context: Context) {
         private const val RAW_PREVIEW_FIRST_IMAGE_TIMEOUT_MS = 3_000L
         private const val RAW_PREVIEW_FALLBACK_RETRY_MS = 250L
         private val FORCED_VENDOR_SESSION_PARAMETER_KEYS = setOf(
+            // Qualcomm in-sensor zoom is a session parameter; a request-level set is rejected
+            // with IllegalArgumentException by the Xiaomi HAL.
+            VendorCaptureKey.INSENSOR_ZOOM,
             VendorCaptureKey.VIVO_FORCE_SENSOR_MODE
         )
     }

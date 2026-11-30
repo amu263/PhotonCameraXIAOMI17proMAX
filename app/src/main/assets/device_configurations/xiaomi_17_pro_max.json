@@ -1,0 +1,46 @@
+{
+  "format": "photon_device_configuration",
+  "version": 1,
+  "name": "Xiaomi 17 Pro Max",
+  "manufacturer": "Xiaomi",
+  "models": [
+    "2509FPN0BC",
+    "2509FPN0BG",
+    "2509FPN0BI"
+  ],
+  "overrides": {
+    "preferred_main_camera_id": "2",
+    "custom_lens_ids": [
+      "2",
+      "3",
+      "4"
+    ],
+    "lens_id_blacklist": [
+      "0",
+      "5",
+      "6"
+    ],
+    "enable_logical_multi_camera_discovery": false,
+    "hdr_plus_frame_count": 12,
+    "isz_lens_configs": [
+      {
+        "base_camera_id": "2",
+        "isz_zoom_ratio": 2,
+        "vendor_capture_profile_id": "insensor_zoom_1"
+      },
+      {
+        "base_camera_id": "4",
+        "isz_zoom_ratio": 2,
+        "vendor_capture_profile_id": "insensor_zoom_1"
+      }
+    ],
+    "vendor_capture_settings": {
+      "isz:2:2:insensor_zoom_1": {
+        "insensor_zoom": 1
+      },
+      "isz:4:2:insensor_zoom_1": {
+        "insensor_zoom": 1
+      }
+    }
+  }
+}

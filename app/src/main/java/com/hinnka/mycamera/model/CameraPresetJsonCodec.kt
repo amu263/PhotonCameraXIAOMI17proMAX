@@ -122,6 +122,7 @@ internal object CameraPresetJsonCodec {
             rawFotufilmDocument = obj.stringOrNull("rawFotufilmDocument"),
             rawDROMode = parseDroMode(obj.stringOrNull("rawDROMode")),
             rawBaselineLutId = obj.stringOrNull("rawBaselineLutId"),
+            capture = parseCapturePresetSettings(obj.get("capture")),
             isBuiltIn = obj.boolean("isBuiltIn", false)
         ).normalizedForPersistence()
     }
@@ -262,6 +263,42 @@ internal object CameraPresetJsonCodec {
             noise = obj.float("noise", default.noise),
             lowRes = obj.float("lowRes", default.lowRes)
         )
+    }
+
+
+    /** 拍摄参数快照；字段缺失时保持 null，表示该预设不干预该项设置。 */
+    private fun parseCapturePresetSettings(element: JsonElement?): CapturePresetSettings? {
+        if (element == null || element.isJsonNull || !element.isJsonObject) return null
+        val obj = element.asJsonObject
+        return CapturePresetSettings(
+            cameraLensId = obj.stringOrNull("cameraLensId"),
+            zoomRatio = obj.floatOrNull("zoomRatio"),
+            captureMode = obj.stringOrNull("captureMode"),
+            rawOutputUpscaleMode = obj.stringOrNull("rawOutputUpscaleMode"),
+            hdrPlusEnabled = obj.booleanOrNull("hdrPlusEnabled"),
+            mirrorFrontCamera = obj.booleanOrNull("mirrorFrontCamera"),
+            timerSeconds = obj.intOrNull("timerSeconds"),
+            flashMode = obj.stringOrNull("flashMode"),
+        ).normalized()
+    }
+
+    private fun JsonObject.floatOrNull(name: String): Float? {
+        val element = get(name) ?: return null
+        if (element.isJsonNull) return null
+        val value = runCatching { element.asFloat }.getOrNull() ?: return null
+        return value.takeIf { it.isFinite() }
+    }
+
+    private fun JsonObject.booleanOrNull(name: String): Boolean? {
+        val element = get(name) ?: return null
+        if (element.isJsonNull) return null
+        return runCatching { element.asBoolean }.getOrNull()
+    }
+
+    private fun JsonObject.intOrNull(name: String): Int? {
+        val element = get(name) ?: return null
+        if (element.isJsonNull) return null
+        return runCatching { element.asInt }.getOrNull()
     }
 
     private fun JsonObject.stringOrNull(name: String): String? {

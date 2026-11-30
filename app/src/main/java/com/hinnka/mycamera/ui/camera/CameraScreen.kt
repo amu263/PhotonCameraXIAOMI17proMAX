@@ -106,6 +106,7 @@ import com.hinnka.mycamera.data.CaptureButtonStyle
 import com.hinnka.mycamera.data.DevelopAnimationStyle
 import com.hinnka.mycamera.model.CameraPreset
 import com.hinnka.mycamera.model.ColorRecipeParams
+import com.hinnka.mycamera.model.PresetCaptureMode
 import com.hinnka.mycamera.model.LutSelectorMode
 import com.hinnka.mycamera.raw.SpectralFilmSelection
 import com.hinnka.mycamera.ui.components.*
@@ -251,6 +252,8 @@ fun CameraScreen(
     onToolboxClick: () -> Unit,
     onPresetEditClick: (String?) -> Unit,
     onPresetManagementClick: () -> Unit,
+    /** 预设快切绑定菜单里的“管理预设”入口；由主界面 Activity 接到预设管理页。 */
+    onPresetQuickSwitchManageClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val preferencesRepository = rememberUserPreferencesRepository()
@@ -759,10 +762,28 @@ fun CameraScreen(
         }
     }
 
+    fun presetSwitchesShootingMode(preset: CameraPreset?): Boolean {
+        if (state.captureMode != CaptureMode.PHOTO) return false
+        val target = preset?.capture?.captureMode
+            ?.let { PresetCaptureMode.fromPersistedValue(it) }
+            ?: return false
+        if (target == PresetCaptureMode.VIDEO) return false
+        if (!state.isPreviewActive || state.isCapturing || state.isCapturingLivePhoto ||
+            state.countdownValue != 0
+        ) {
+            return false
+        }
+        if (target.ultraHighResolution && !state.ultraHighResolutionSupported) return false
+        return target.captureMode != state.captureMode ||
+            target.ultraHighResolution != state.ultraHighResolutionEnabled ||
+            (target.useRaw != null && target.useRaw != state.useRaw)
+    }
+
     fun presetRequiresPreviewTransition(preset: CameraPreset?): Boolean {
         if (state.captureMode == CaptureMode.VIDEO) return false
         val targetAspectRatio = presetTargetAspectRatio(preset)
-        return targetAspectRatio != state.aspectRatio
+        // 拍摄模式切换和比例切换一样会重建预览。
+        return targetAspectRatio != state.aspectRatio || presetSwitchesShootingMode(preset)
     }
 
     LaunchedEffect(previewTransitionToken, state.isPreviewActive, previewTransitionAwaitingResume) {
@@ -1800,6 +1821,16 @@ fun CameraScreen(
             )
         }
 
+        // 预设快切：只存预设 id，点按应用、长按换绑。
+        val presetQuickSlots by preferenceValue { it.presetQuickSlots }
+        val presetQuickSwitchPresets by viewModel.allPresets.collectAsState()
+        val showPresetQuickSwitch = state.captureMode == CaptureMode.PHOTO &&
+            !state.videoRecordingState.isRecording &&
+            !state.videoRecordingState.isProcessing
+        val presetQuickSwitchEnabled = showPresetQuickSwitch && !state.isCapturing &&
+            !state.isCapturingLivePhoto && state.countdownValue == 0 &&
+            !previewTransitionActive && !lensSwitchTransition.isActive
+
         val controls = @Composable { modifier: Modifier ->
             Controls(
                 state = state,
@@ -1823,6 +1854,28 @@ fun CameraScreen(
                 filterPanelTransition = filterPanelTransition,
                 capturePlacement = capturePlacement,
                 filterSelector = filterSelector,
+                presetQuickSwitch = {
+                    if (showPresetQuickSwitch) {
+                        PresetQuickSwitch(
+                            presets = presetQuickSwitchPresets,
+                            slotPresetIds = presetQuickSlots,
+                            activePresetId = activePresetId,
+                            activePresetModified = activePresetModified,
+                            enabled = presetQuickSwitchEnabled,
+                            onApplyPreset = { preset ->
+                                discardTransientLookEdits()
+                                if (presetRequiresPreviewTransition(preset)) {
+                                    runPreviewTransition { viewModel.applyPreset(preset) }
+                                } else {
+                                    viewModel.applyPreset(preset)
+                                }
+                            },
+                            onBindSlot = viewModel::bindPresetQuickSlot,
+                            onManagePresets = onPresetQuickSwitchManageClick,
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
+                },
                 onCaptureModeSelected = ::setShootingModeWithPreviewTransition,
                 modeSwitchEnabled = !previewTransitionActive && !lensSwitchTransition.isActive,
                 onCaptureTap = {
@@ -2213,6 +2266,8 @@ private fun Controls(
     filterPanelTransition: Transition<Boolean>,
     capturePlacement: CameraCapturePlacement,
     filterSelector: @Composable (Boolean) -> Unit,
+    /** 快门行上方的预设快切；内容由调用方决定，便于复用主界面布局。 */
+    presetQuickSwitch: @Composable () -> Unit,
     onCaptureModeSelected: (CameraShootingMode) -> Unit,
     modeSwitchEnabled: Boolean,
     onCaptureTap: () -> Unit,
@@ -2251,10 +2306,13 @@ private fun Controls(
             placement = capturePlacement,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
+            // 快切与快门共用一个布局槽位：快切在上，快门与模式切换的相对位置不变。
+            Column(Modifier.fillMaxWidth()) {
+                presetQuickSwitch()
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
                 val isRecording = state.videoRecordingState.isRecording
                 val isProcessing = state.videoRecordingState.isProcessing
                 val recordingActionSize = 32.dp
@@ -2383,6 +2441,7 @@ private fun Controls(
                         ),
                         modifier = Modifier.size(28.dp)
                     )
+                }
                 }
             }
 

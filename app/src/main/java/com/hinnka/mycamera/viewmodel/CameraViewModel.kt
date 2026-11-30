@@ -34,6 +34,8 @@ import com.hinnka.mycamera.data.UserPreferences
 import com.hinnka.mycamera.data.VolumeKeyAction
 import com.hinnka.mycamera.data.builtInPresetRevision
 import com.hinnka.mycamera.data.isBuiltInRecord
+import com.hinnka.mycamera.data.PRESET_QUICK_SLOT_COUNT
+import com.hinnka.mycamera.data.normalizePresetQuickSlots
 import com.hinnka.mycamera.data.resolveCameraPresets
 import com.hinnka.mycamera.frame.FrameEditorDraft
 import com.hinnka.mycamera.frame.FrameInfo
@@ -51,7 +53,10 @@ import com.hinnka.mycamera.lut.sortLutsByUserOrder
 import com.hinnka.mycamera.lut.LutInfo
 import com.hinnka.mycamera.lut.creator.LutGenerator
 import com.hinnka.mycamera.model.CameraPreset
+import com.hinnka.mycamera.model.CapturePresetSettings
 import com.hinnka.mycamera.model.ColorRecipeParams
+import com.hinnka.mycamera.model.PresetCaptureMode
+import com.hinnka.mycamera.model.PresetFlashMode
 import com.hinnka.mycamera.model.LutSelectorMode
 import com.hinnka.mycamera.model.RecipeParam
 import com.hinnka.mycamera.model.SafeImage
@@ -263,6 +268,52 @@ internal fun resolveCaptureDenoiseStrengths(
     }
 }
 
+/**
+ * 用于预设比对与捕获的实时拍摄参数快照。只保留参与预设比对的字段，
+ * 避免相机状态里的大对象（直方图等）触发无意义的重算。
+ */
+private data class PresetLiveState(
+    val captureMode: CaptureMode,
+    val ultraHighResolutionEnabled: Boolean,
+    val useRaw: Boolean,
+    val aspectRatio: String,
+    val isProfessionalMode: Boolean,
+    val cameraId: String,
+    val zoomRatio: Float,
+    val flashMode: Int,
+    val timerSeconds: Int,
+) {
+    /** 当前拍摄参数；所有字段都有值，用于比对预设声明的项。 */
+    fun toCapturePresetSettings(prefs: UserPreferences): CapturePresetSettings =
+        CapturePresetSettings(
+            cameraLensId = cameraId.takeIf { it.isNotBlank() },
+            zoomRatio = zoomRatio,
+            captureMode = PresetCaptureMode.fromState(
+                captureMode = captureMode,
+                ultraHighResolution = ultraHighResolutionEnabled,
+                useRaw = useRaw,
+            ).persistedValue,
+            rawOutputUpscaleMode = prefs.rawOutputUpscaleMode.name,
+            hdrPlusEnabled = prefs.useRawMax,
+            mirrorFrontCamera = prefs.mirrorFrontCamera,
+            timerSeconds = timerSeconds,
+            flashMode = PresetFlashMode.fromStateValue(flashMode).persistedValue,
+        )
+
+    companion object {
+        fun from(state: CameraState, zoomRatio: Float): PresetLiveState = PresetLiveState(
+            captureMode = state.captureMode,
+            ultraHighResolutionEnabled = state.ultraHighResolutionEnabled,
+            useRaw = state.useRaw,
+            aspectRatio = state.aspectRatio.name,
+            isProfessionalMode = state.isProfessionalMode,
+            cameraId = state.currentCameraId,
+            zoomRatio = zoomRatio,
+            flashMode = state.flashMode,
+            timerSeconds = state.timerSeconds,
+        )
+    }
+}
 private data class PresetMatchSnapshot(
     val lutId: String?,
     val colorRecipe: ColorRecipeParams,
@@ -300,7 +351,9 @@ private data class PresetMatchSnapshot(
     val rawSpectralFilmPrint: String?,
     val rawFotufilmDocument: FotufilmDocument?,
     val rawDROMode: String,
-    val rawBaselineLutId: String?
+    val rawBaselineLutId: String?,
+    /** 当前拍摄参数；预设只比对它声明过（非 null）的项。 */
+    val capture: CapturePresetSettings,
 ) {
     fun matches(preset: com.hinnka.mycamera.model.CameraPreset): Boolean {
         val colorRecipeMatches = colorRecipe.withoutIndependentEffects()
@@ -315,6 +368,10 @@ private data class PresetMatchSnapshot(
 
         if (captureMode == CaptureMode.PHOTO && aspectRatio != preset.aspectRatio) {
             return false
+        }
+        // 预设未声明的拍摄参数（null）不参与比对。
+        preset.capture?.normalized()?.let { presetCapture ->
+            if (!presetCapture.isSatisfiedBy(capture)) return false
         }
         if (!isProfessionalMode) return true
 
@@ -364,6 +421,11 @@ private data class PresetMatchSnapshot(
             if (frameId != preset.frameId) add("frameId current=$frameId preset=${preset.frameId}")
             if (captureMode == CaptureMode.PHOTO && aspectRatio != preset.aspectRatio) {
                 add("aspectRatio current=$aspectRatio preset=${preset.aspectRatio}")
+            }
+            preset.capture?.normalized()?.let { presetCapture ->
+                if (!presetCapture.isSatisfiedBy(capture)) {
+                    add("capture current=$capture preset=$presetCapture")
+                }
             }
             if (isProfessionalMode) {
                 if (ultraHdrGainMapEnabled != preset.ultraHdrGainMapEnabled) {
@@ -501,7 +563,8 @@ private data class ActivePresetMatchState(
     val aspectRatio: String,
     val lutId: String,
     val recipe: ColorRecipeParams,
-    val effects: EffectParams
+    val effects: EffectParams,
+    val capture: CapturePresetSettings,
 )
 
 private data class SettingValue<T>(val value: T)
@@ -577,6 +640,8 @@ private data class CameraFeatureUpdate(
     val droMode: SettingValue<String>? = null,
     val rawBaselineLutId: SettingValue<String?>? = null,
     val useMultipleExposure: SettingValue<Boolean>? = null,
+    /** 预设携带的拍摄参数；null 字段在应用时被完全跳过。 */
+    val capture: SettingValue<CapturePresetSettings>? = null,
 )
 
 internal data class CameraLookSelection(
@@ -705,6 +770,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     private val _lutLookSelection = MutableStateFlow(CameraLookSelection("standard"))
     internal val lutLookSelection = _lutLookSelection.asStateFlow()
 
+    /** 供预设比对使用的等效变焦倍率，与 [zoomRatioByMain] 保持同步。 */
+    private val zoomRatioForPresetMatch = MutableStateFlow(1f)
+
     val allPresets: StateFlow<List<CameraPreset>> = userPreferencesRepository.userPreferences
         .map(UserPreferences::resolveCameraPresets)
         .stateIn(viewModelScope, SharingStarted.Eagerly, CameraPreset.BUILT_IN_PRESETS)
@@ -717,18 +785,21 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         ) { prefs, presets, initialized ->
             if (initialized) prefs to presets else null
         },
-        state.map { it.aspectRatio.name to it.isProfessionalMode }.distinctUntilChanged(),
+        combine(state, zoomRatioForPresetMatch) { cameraState, zoomRatio ->
+            PresetLiveState.from(cameraState, zoomRatio)
+        }.distinctUntilChanged(),
         currentLutLook
-    ) { inputs, (aspectRatio, isProfessionalMode), look ->
+    ) { inputs, live, look ->
         inputs?.let { (prefs, presets) ->
             ActivePresetMatchState(
                 prefs = prefs,
                 presets = presets,
-                isProfessionalMode = isProfessionalMode,
-                aspectRatio = aspectRatio,
+                isProfessionalMode = live.isProfessionalMode,
+                aspectRatio = live.aspectRatio,
                 lutId = look.id,
                 recipe = look.recipe,
-                effects = look.recipe.toEffectParams()
+                effects = look.recipe.toEffectParams(),
+                capture = live.toCapturePresetSettings(prefs),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -822,6 +893,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             rawFotufilmDocument = FotufilmDocumentStorage.encode(rawFotufilmDocument.value),
             rawDROMode = userPreferencesRepository.current.droMode,
             rawBaselineLutId = userPreferencesRepository.current.rawBaselineLutId,
+            // 拍摄参数快照：镜头、变焦、拍摄模式、画质等都能被预设带走。
+            capture = PresetLiveState.from(state.value, zoomRatioByMain)
+                .toCapturePresetSettings(userPreferencesRepository.current)
+                .normalized(),
             isBuiltIn = isBuiltIn
         )
     }
@@ -836,18 +911,29 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         return@withLock
                     }
                     val currentState = state.value
-                    val includePhotoSettings = currentState.captureMode == CaptureMode.PHOTO
-                    val includeProfessionalSettings = currentState.isProfessionalMode
-                    if (preset != null && !preset.isAvailableInMode(includeProfessionalSettings)) return@withLock
+                    // 预设声明的拍摄模式先落地，后面的参数按目标模式展开。
+                    val targetShootingMode = resolvePresetShootingMode(preset, currentState)
+                    val includePhotoSettings =
+                        (targetShootingMode?.captureMode ?: currentState.captureMode) == CaptureMode.PHOTO
+                    val includeProfessionalSettings = when {
+                        targetShootingMode == null -> currentState.isProfessionalMode
+                        else -> targetShootingMode == PresetCaptureMode.PROFESSIONAL ||
+                            targetShootingMode == PresetCaptureMode.ULTRA_HIGH_RESOLUTION
+                    }
+                    if (preset != null && !preset.isAvailableInMode(includeProfessionalSettings)) {
+                        return@withLock
+                    }
                     PLog.d(
                         TAG,
                         "Applying preset id=${preset?.id}, captureMode=${currentState.captureMode}, " +
-                            "professional=$includeProfessionalSettings, frameId=${preset?.frameId}"
+                            "professional=$includeProfessionalSettings, frameId=${preset?.frameId}, " +
+                            "shootingMode=${targetShootingMode?.persistedValue}, capture=${preset?.capture}"
                     )
                     applyCameraFeatureUpdate(
                         preset.toCameraFeatureUpdate(
                             includePhotoSettings = includePhotoSettings,
-                            includeProfessionalSettings = includeProfessionalSettings
+                            includeProfessionalSettings = includeProfessionalSettings,
+                            targetShootingMode = targetShootingMode,
                         )
                     )
                 }
@@ -859,9 +945,30 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /**
+     * 预设声明的拍摄模式。视频模式、录制中或模式切换不可用时返回 null，保持现状：
+     * 预设只切换拍照模式下的拍照 / 专业 / 超高清，不会把相机拉进或拉出视频模式。
+     */
+    private fun resolvePresetShootingMode(
+        preset: com.hinnka.mycamera.model.CameraPreset?,
+        currentState: CameraState,
+    ): PresetCaptureMode? {
+        val target = preset?.capture?.captureMode
+            ?.let { PresetCaptureMode.fromPersistedValue(it) }
+            ?: return null
+        if (currentState.captureMode != CaptureMode.PHOTO) return null
+        if (target == PresetCaptureMode.VIDEO) return null
+        if (!currentState.canSwitchShootingMode()) return null
+        if (target.ultraHighResolution && !currentState.ultraHighResolutionSupported) return null
+        // 专业模式需要 RAW 能力；不支持的设备保持当前模式。
+        if (target == PresetCaptureMode.PROFESSIONAL && !currentState.isRawSupported) return null
+        return target
+    }
+
     private fun com.hinnka.mycamera.model.CameraPreset?.toCameraFeatureUpdate(
         includePhotoSettings: Boolean,
-        includeProfessionalSettings: Boolean
+        includeProfessionalSettings: Boolean,
+        targetShootingMode: PresetCaptureMode? = null
     ): CameraFeatureUpdate {
         val ratio = if (includePhotoSettings) {
             try {
@@ -876,7 +983,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val sharedUpdate = CameraFeatureUpdate(
             preset = SettingValue(this),
             aspectRatio = ratio?.let(::SettingValue),
-            frameId = SettingValue(this?.frameId)
+            frameId = SettingValue(this?.frameId),
+            capture = this?.capture?.normalized()?.let(::SettingValue),
+            captureMode = targetShootingMode?.let { SettingValue(it.captureMode) },
+            ultraHighResolution = targetShootingMode?.ultraHighResolution,
+            useRaw = targetShootingMode?.useRaw?.let(::SettingValue),
         )
         if (!includeProfessionalSettings) return sharedUpdate
 
@@ -937,12 +1048,15 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     ) {
         val prefs = userPreferencesRepository.userPreferences.first()
         // This preference read can suspend after the user has requested a mode switch.
-        if (update.ultraHighResolution != null) {
+        // 预设应用时模式切换失败不应丢弃整包参数：只跳过模式字段，其余照常应用。
+        val canApplyShootingMode = if (update.ultraHighResolution != null) {
             val current = state.value
-            if (!current.canSwitchShootingMode() ||
-                (update.ultraHighResolution && !current.ultraHighResolutionSupported)
-            ) return
+            current.canSwitchShootingMode() &&
+                !(update.ultraHighResolution && !current.ultraHighResolutionSupported)
+        } else {
+            true
         }
+        if (!canApplyShootingMode && update.capture == null) return
         var desiredUseRaw = prefs.useRaw
         var desiredUseJpgMax = prefs.useJpgMax
         var desiredUseRawMax = prefs.useRawMax
@@ -975,6 +1089,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             desiredUseJpgMax = false
             desiredUseRawMax = false
         }
+        // 预设携带的拍摄参数：null 字段完全跳过，不写入任何默认值。
+        val presetCapture = update.capture?.value
+        // HDR+ 即 RAW 多帧融合，与 RAW 开关是同一拍摄能力。
+        presetCapture?.hdrPlusEnabled?.let { hdrPlusEnabled ->
+            desiredUseRaw = hdrPlusEnabled
+            if (hdrPlusEnabled) desiredUseJpgMax = false
+        }
         // 专业模式与 HDR+ 是同一个拍摄能力，不再保留可独立关闭的状态。
         desiredUseRawMax = desiredUseRaw
         val activeUseJpgMax = desiredUseJpgMax && !desiredUseRaw
@@ -989,10 +1110,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             jpgMultiFrameDenoiseOutputScale = prefs.jpgMultiFrameDenoiseOutputScale,
         )
         val currentState = state.value
-        val targetCaptureMode = update.captureMode?.value ?: currentState.captureMode
+        val requestedCaptureMode = if (canApplyShootingMode) update.captureMode?.value else null
+        val targetCaptureMode = requestedCaptureMode ?: currentState.captureMode
         val captureModeWillChange = targetCaptureMode != currentState.captureMode
+        val requestedUltraHighResolution =
+            if (canApplyShootingMode) update.ultraHighResolution else null
         val targetUltraHighResolution = targetCaptureMode == CaptureMode.PHOTO &&
-            (update.ultraHighResolution ?: currentState.ultraHighResolutionEnabled)
+            (requestedUltraHighResolution ?: currentState.ultraHighResolutionEnabled)
         val ultraModeWillChange = targetUltraHighResolution != currentState.ultraHighResolutionEnabled
         val persistLutInVideoSlot = currentState.captureMode == CaptureMode.VIDEO && prefs.separateVideoLutEnabled
         val targetAspectRatio = update.aspectRatio?.value
@@ -1113,7 +1237,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         userPreferencesRepository.update {
-            update.captureMode?.let { captureMode = it.value }
+            requestedCaptureMode?.let { captureMode = it }
             presetLook?.let { look ->
                 photoPresetRecipe = null
                 videoPresetRecipe = null
@@ -1164,15 +1288,73 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 rawBaselineLutId = it.value
                 rawBaselineLutConfigured = true
             }
+            presetCapture?.rawOutputUpscaleMode?.let { name ->
+                rawOutputUpscaleMode = RawOutputUpscaleMode.fromName(name)
+            }
+            presetCapture?.mirrorFrontCamera?.let { mirrorFrontCamera = it }
+        }
+        // RAW 超分算法会锁定输出倍率，写入偏好后必须重新下发给相机才生效。
+        if (presetCapture?.rawOutputUpscaleMode != null) {
+            val latestPrefs = userPreferencesRepository.userPreferences.first()
+            cameraController.setMultiFrameOutputScale(
+                resolveMultiFrameOutputScale(
+                    useJpgMax = latestPrefs.useJpgMax && !latestPrefs.useRaw &&
+                        !latestPrefs.useMultipleExposure,
+                    useRawMax = latestPrefs.useRawMax && latestPrefs.useRaw &&
+                        !latestPrefs.useMultipleExposure,
+                    rawMaxOutputScale = latestPrefs.rawMaxOutputScale,
+                    jpgMultiFrameDenoiseOutputScale = latestPrefs.jpgMultiFrameDenoiseOutputScale,
+                )
+            )
         }
         if (presetLook != null) {
             PhotonLookContract.notifyLookChanged(getApplication<Application>())
         }
 
-        if (reconfigureCameraIfNeeded && needsCameraReopen && !captureModeWillChange) {
+        // 镜头/变焦/闪光灯/定时是相机状态而非偏好，最后落地。
+        val reopenedByCaptureTargets = presetCapture?.let { applyPresetCaptureTargets(it) } == true
+
+        if (reconfigureCameraIfNeeded && needsCameraReopen && !captureModeWillChange &&
+            !reopenedByCaptureTargets
+        ) {
             reopenCamera()
         }
         presetLoadJob?.join()
+    }
+
+    /**
+     * 应用预设声明的镜头、变焦、闪光灯与定时设置；未声明的项（null）完全跳过。
+     *
+     * @return 是否已经在内部切换镜头并重开了相机，调用方无需再次重开。
+     */
+    private fun applyPresetCaptureTargets(capture: CapturePresetSettings): Boolean {
+        capture.timerSeconds?.let { cameraController.setTimerSeconds(it.coerceIn(0, 60)) }
+        capture.flashMode?.let { mode ->
+            PresetFlashMode.fromPersistedValue(mode)?.let { cameraController.setFlashMode(it.stateValue) }
+        }
+        capture.mirrorFrontCamera?.let { cameraController.setMirrorFrontCameraEnabled(it) }
+        val currentCameraId = state.value.currentCameraId
+        // 已经是目标镜头时只调整变焦，避免一次多余的相机重开。
+        val targetLensId = capture.cameraLensId?.takeIf { lensId ->
+            lensId != currentCameraId && state.value.availableCameras.any { it.cameraId == lensId }
+        }
+        val targetZoomRatio = capture.zoomRatio
+        return when {
+            targetLensId != null && targetZoomRatio != null -> {
+                switchToLensAndSetZoomRatio(targetLensId, targetZoomRatio)
+                true
+            }
+            targetLensId != null -> {
+                switchToLens(targetLensId)
+                true
+            }
+            targetZoomRatio != null -> {
+                // 同一镜头内变焦不需要重开相机。
+                setZoomRatio(targetZoomRatio)
+                false
+            }
+            else -> false
+        }
     }
 
     private fun resolveCaptureRawRenderingEngine(userPrefs: UserPreferences?): RawRenderingEngine {
@@ -1230,7 +1412,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             colorRecipe = snapshot.colorRecipe.withoutIndependentEffects(),
             effects = snapshot.effects,
             frameId = snapshot.frameId,
-            aspectRatio = if (snapshot.captureMode == CaptureMode.PHOTO) snapshot.aspectRatio else preset.aspectRatio
+            aspectRatio = if (snapshot.captureMode == CaptureMode.PHOTO) snapshot.aspectRatio else preset.aspectRatio,
+            // 拍摄参数同样跟随当前状态，编辑后保存不会丢掉镜头/变焦等改动。
+            capture = snapshot.capture,
         )
     }
 
@@ -1273,6 +1457,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 userPreferencesRepository.update {
                     customPresets = customPresets.filterNot { it.id == presetId }
                     presetOrder = presetOrder.orEmpty() - presetId
+                    // 槽位只存 id，删除预设后需要清掉引用它的槽位。
+                    presetQuickSlots = normalizePresetQuickSlots(
+                        presetQuickSlots.orEmpty().map { slotId -> slotId?.takeIf { it != presetId } }
+                    )
                     builtInPresetEditRevisions = builtInPresetEditRevisions?.minus(presetId)?.takeIf { it.isNotEmpty() }
                     if (CameraPreset.BUILT_IN_PRESETS.any { it.id == presetId }) {
                         val deletedIds = deletedBuiltInIds.split(',').filter { it.isNotEmpty() }.toSet()
@@ -1303,6 +1491,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     deletedBuiltInIds = ""
                     builtInPresetEditRevisions = null
                     presetOrder = emptyList()
+                    presetQuickSlots = null
                 }
             }
         }
@@ -1316,6 +1505,26 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     val currentIdSet = currentIds.toSet()
                     val newOrder = (presetIds.filter { it in currentIdSet } + currentIds).distinct()
                     if (newOrder != currentIds) presetOrder = newOrder
+                }
+            }
+        }
+    }
+
+    /** 绑定或解绑预设快切槽位；presetId 为 null 表示清空该槽位。 */
+    fun bindPresetQuickSlot(slotIndex: Int, presetId: String?) {
+        if (slotIndex !in 0 until PRESET_QUICK_SLOT_COUNT) return
+        viewModelScope.launch {
+            presetMutationMutex.withLock {
+                userPreferencesRepository.update {
+                    val slots = normalizePresetQuickSlots(presetQuickSlots.orEmpty()).toMutableList()
+                    // 同一预设只保留一个槽位，保持槽位与预设一一对应。
+                    if (presetId != null) {
+                        slots.indices.forEach { index ->
+                            if (index != slotIndex && slots[index] == presetId) slots[index] = null
+                        }
+                    }
+                    slots[slotIndex] = presetId?.takeIf { it.isNotBlank() }
+                    presetQuickSlots = slots
                 }
             }
         }
@@ -1358,7 +1567,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             rawSpectralFilmPrint = prefs.rawSpectralFilmPrint,
             rawFotufilmDocument = FotufilmDocumentStorage.decode(prefs.rawFotufilmDocument, "preferences"),
             rawDROMode = prefs.droMode,
-            rawBaselineLutId = prefs.rawBaselineLutId
+            rawBaselineLutId = prefs.rawBaselineLutId,
+            capture = capture,
         )
     }
 
@@ -1409,7 +1619,16 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     var availableFrameList: List<FrameInfo> by mutableStateOf(emptyList())
         private set
 
-    var zoomRatioByMain by mutableFloatStateOf(1f)
+    private var zoomRatioByMainState by mutableFloatStateOf(1f)
+
+    /** 等效变焦倍率；同时镜像到 Flow，供预设比对比对拍摄参数。 */
+    var zoomRatioByMain: Float
+        get() = zoomRatioByMainState
+        set(value) {
+            zoomRatioByMainState = value
+            zoomRatioForPresetMatch.value = value
+        }
+
     var isZooming by mutableStateOf(false)
     val globalMinZoom: Float
         get() = state.value.availableCameras.filter { it.lensType != LensType.FRONT }.minOfOrNull { it.minZoom * it.displayIntrinsicZoomRatio } ?: 1f

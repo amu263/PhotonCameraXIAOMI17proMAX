@@ -13,6 +13,9 @@ import com.hinnka.mycamera.raw.RawRenderingEngine
 import com.hinnka.mycamera.raw.RawDenoiseDefaults
 import com.hinnka.mycamera.raw.RawSharpeningDefaults
 import com.hinnka.mycamera.raw.RawToneMappingParameters
+import com.hinnka.mycamera.raw.RawOutputUpscaleMode
+import com.hinnka.mycamera.video.CaptureMode
+import kotlin.math.abs
 
 /**
  * 拍摄预设。通用画面参数适用于全部拍摄模式，RAW 参数仅适用于专业模式。
@@ -66,6 +69,8 @@ data class CameraPreset(
     // 是否为内置预设
     val isBuiltIn: Boolean = false,
     val professionalModeOnly: Boolean = false,
+    // 拍摄参数快照；null 表示该预设不携带拍摄参数，应用时不干预镜头/变焦/拍摄模式等设置
+    val capture: CapturePresetSettings? = null,
 ) {
     fun isAvailableInMode(isProfessionalMode: Boolean): Boolean = !professionalModeOnly || isProfessionalMode
 
@@ -161,6 +166,8 @@ data class CameraPreset(
             .copy(
                 colorRecipe = normalized.colorRecipe,
                 lutId = normalizeLutId(lutId),
+                // 拍摄参数快照必须原样保留，不能被归一化重置掉。
+                capture = capture?.normalized(),
                 rawDcpId = rawDcpId?.takeIf { it.isNotBlank() },
                 rawDcpIdsByLens = normalizeRawDcpIdsByLens(rawDcpIdsByLens),
                 rawHncsProfileId = HncsProfileManager.DEFAULT_PROFILE_ID,
@@ -284,6 +291,60 @@ data class CameraPreset(
                 professionalModeOnly = true,
                 isBuiltIn = true
             ),
+            CameraPreset(
+                id = "builtin_leica_classic",
+                name = "builtin_leica_classic",
+                lutId = "leica_m9",
+                colorRecipe = ColorRecipeParams.DEFAULT.copy(
+                    exposure = -0.25f,
+                    contrast = 1.08f,
+                    saturation = 0.92f,
+                    color = 0.12f,
+                    shadows = 0.06f,
+                    primaryRedSaturation = 0.05f,
+                    primaryBlueSaturation = 0.04f,
+                    masterCurvePoints = floatArrayOf(
+                        0f, 0f, 0.25f, 0.23f, 0.66f, 0.73f, 1f, 1f
+                    )
+                ),
+                effects = EffectParams.DEFAULT.copy(
+                    vignette = -0.18f,
+                ),
+                frameId = "leica",
+                isBuiltIn = true
+            ),
+            CameraPreset(
+                id = "builtin_leica_vivid",
+                name = "builtin_leica_vivid",
+                lutId = "leica_m9",
+                colorRecipe = ColorRecipeParams.DEFAULT.copy(
+                    contrast = 1.14f,
+                    saturation = 1.12f,
+                    color = 0.18f,
+                    clarity = 0.12f,
+                    primaryRedSaturation = 0.06f,
+                    primaryBlueSaturation = 0.05f
+                ),
+                effects = EffectParams.DEFAULT.copy(
+                    vignette = -0.10f,
+                ),
+                frameId = "leica",
+                isBuiltIn = true
+            ),
+            // 5000 万像素：专业模式 RAW 采集 + RAISR 2x 超分输出（4096x3072 -> 8192x6144）。
+            CameraPreset(
+                id = "builtin_50mp",
+                name = "builtin_50mp",
+                lutId = "standard",
+                colorRecipe = ColorRecipeParams.DEFAULT,
+                effects = EffectParams.DEFAULT,
+                capture = CapturePresetSettings(
+                    captureMode = PresetCaptureMode.PROFESSIONAL.persistedValue,
+                    rawOutputUpscaleMode = RawOutputUpscaleMode.MGC_RAISR.name,
+                    hdrPlusEnabled = true,
+                ),
+                isBuiltIn = true
+            ),
         )
 
         fun fromJson(json: String): CameraPreset? = CameraPresetJsonCodec.fromJson(json)
@@ -291,5 +352,130 @@ data class CameraPreset(
         fun listFromJson(json: String): List<CameraPreset> = CameraPresetJsonCodec.listFromJson(json)
 
         fun listToJson(list: List<CameraPreset>): String = gson.toJson(list.map { it.normalizedForPersistence() })
+    }
+}
+
+/**
+ * 预设携带的拍摄参数快照。
+ *
+ * 每个字段为 null 表示该预设不干预该项设置：应用预设时直接跳过，不写入任何默认值。
+ */
+@Keep
+data class CapturePresetSettings(
+    /** 目标镜头 cameraId。 */
+    val cameraLensId: String? = null,
+    /** 等效变焦倍率，5.0 表示 5x。 */
+    val zoomRatio: Float? = null,
+    /** 拍摄模式，见 [PresetCaptureMode]。 */
+    val captureMode: String? = null,
+    /** RAW 超分输出算法，见 [RawOutputUpscaleMode]。 */
+    val rawOutputUpscaleMode: String? = null,
+    /** HDR+（RAW 多帧融合）。 */
+    val hdrPlusEnabled: Boolean? = null,
+    /** 前置摄像头镜像。 */
+    val mirrorFrontCamera: Boolean? = null,
+    /** 定时拍摄秒数。 */
+    val timerSeconds: Int? = null,
+    /** 闪光灯模式，见 [PresetFlashMode]。 */
+    val flashMode: String? = null,
+) {
+    /** 是否至少声明了一项设置；全为 null 的快照等同于没有拍摄参数。 */
+    fun hasValue(): Boolean =
+        cameraLensId != null || zoomRatio != null || captureMode != null ||
+            rawOutputUpscaleMode != null || hdrPlusEnabled != null ||
+            mirrorFrontCamera != null || timerSeconds != null || flashMode != null
+
+    /** 归一化为可持久化的取值；没有任何有效项时返回 null。 */
+    fun normalized(): CapturePresetSettings? {
+        val normalized = copy(
+            cameraLensId = cameraLensId?.takeIf { it.isNotBlank() },
+            zoomRatio = zoomRatio?.takeIf { it.isFinite() && it > 0f }
+                ?.coerceIn(MIN_ZOOM_RATIO, MAX_ZOOM_RATIO),
+            captureMode = captureMode?.let { PresetCaptureMode.fromPersistedValue(it)?.persistedValue },
+            rawOutputUpscaleMode = rawOutputUpscaleMode?.let { RawOutputUpscaleMode.fromName(it).name },
+            timerSeconds = timerSeconds?.coerceIn(0, MAX_TIMER_SECONDS),
+            flashMode = flashMode?.let { PresetFlashMode.fromPersistedValue(it)?.persistedValue },
+        )
+        return normalized.takeIf { it.hasValue() }
+    }
+
+    /**
+     * 当前设置是否满足本快照声明过的项。未声明的项（null）不参与比较，
+     * 未携带拍摄参数的预设因此不会被误判为「已修改」。
+     */
+    fun isSatisfiedBy(current: CapturePresetSettings): Boolean =
+        (cameraLensId == null || cameraLensId == current.cameraLensId) &&
+            (zoomRatio == null ||
+                current.zoomRatio?.let { abs(it - zoomRatio) <= ZOOM_TOLERANCE } == true) &&
+            // 拍摄模式不参与「已修改」判定：应用预设本身就会切到预设声明的模式，
+            // 用模式差异标记「已修改」会让携带模式的预设（如五千万像素）在其他模式下永远显示 *。
+            (rawOutputUpscaleMode == null || rawOutputUpscaleMode == current.rawOutputUpscaleMode) &&
+            (hdrPlusEnabled == null || hdrPlusEnabled == current.hdrPlusEnabled) &&
+            (mirrorFrontCamera == null || mirrorFrontCamera == current.mirrorFrontCamera) &&
+            (timerSeconds == null || timerSeconds == current.timerSeconds) &&
+            (flashMode == null || flashMode == current.flashMode)
+
+    companion object {
+        const val MIN_ZOOM_RATIO = 0.1f
+        const val MAX_ZOOM_RATIO = 200f
+        const val MAX_TIMER_SECONDS = 60
+        const val ZOOM_TOLERANCE = 0.01f
+    }
+}
+
+/** 预设可携带的拍摄模式；持久化名是存档格式的一部分，不可修改。 */
+@Keep
+enum class PresetCaptureMode(val persistedValue: String) {
+    PHOTO("PHOTO"),
+    PROFESSIONAL("PROFESSIONAL"),
+    ULTRA_HIGH_RESOLUTION("ULTRA_HIGH_RESOLUTION"),
+    VIDEO("VIDEO");
+
+    val captureMode: CaptureMode
+        get() = if (this == VIDEO) CaptureMode.VIDEO else CaptureMode.PHOTO
+
+    /** 超高清是拍照模式上的独立开关，不是独立的 Camera2 拍摄模式。 */
+    val ultraHighResolution: Boolean
+        get() = this == ULTRA_HIGH_RESOLUTION
+
+    /** 该模式要求的 RAW 开关；null 表示由超高分辨率等能力自行决定。 */
+    val useRaw: Boolean?
+        get() = when (this) {
+            PHOTO -> false
+            PROFESSIONAL -> true
+            ULTRA_HIGH_RESOLUTION, VIDEO -> null
+        }
+
+    companion object {
+        fun fromPersistedValue(value: String?): PresetCaptureMode? =
+            entries.firstOrNull { it.persistedValue == value || it.name == value }
+
+        /** 从实时相机状态反推当前拍摄模式。 */
+        fun fromState(
+            captureMode: CaptureMode,
+            ultraHighResolution: Boolean,
+            useRaw: Boolean,
+        ): PresetCaptureMode = when {
+            captureMode == CaptureMode.VIDEO -> VIDEO
+            ultraHighResolution -> ULTRA_HIGH_RESOLUTION
+            useRaw -> PROFESSIONAL
+            else -> PHOTO
+        }
+    }
+}
+
+/** 预设可携带的闪光灯模式；stateValue 与 CameraState.flashMode 的取值一致。 */
+@Keep
+enum class PresetFlashMode(val persistedValue: String, val stateValue: Int) {
+    OFF("OFF", 0),
+    SINGLE("SINGLE", 1),
+    TORCH("TORCH", 2);
+
+    companion object {
+        fun fromPersistedValue(value: String?): PresetFlashMode? =
+            entries.firstOrNull { it.persistedValue == value || it.name == value }
+
+        fun fromStateValue(value: Int): PresetFlashMode =
+            entries.firstOrNull { it.stateValue == value } ?: OFF
     }
 }

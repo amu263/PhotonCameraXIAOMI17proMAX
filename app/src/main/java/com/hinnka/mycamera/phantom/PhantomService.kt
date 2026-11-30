@@ -659,7 +659,9 @@ class PhantomService(val context: Context) : LifecycleOwner, SavedStateRegistryO
 
             val videoFile = GalleryManager.getVideoFile(context, photoId)
             val photoFile = GalleryManager.getPhotoFile(context, photoId)
-            val shouldSaveAsNew = saveAsNew || isRawSource
+            // Phantom always re-encodes into JPEG, so any non-JPEG source (HEIC, RAW, ...)
+            // must be written to a new entry instead of overwriting the original file.
+            val shouldSaveAsNew = saveAsNew || isRawSource || !isJpegMedia(name, mimeType)
 
             val exportedWidth = processedBitmap.width
             val exportedHeight = processedBitmap.height

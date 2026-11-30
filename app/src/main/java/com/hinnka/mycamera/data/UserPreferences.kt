@@ -196,7 +196,7 @@ class UserPreferences internal constructor(
     var phantomPipPreview by bool("phantom_pip_preview", false)
     var mirrorFrontCamera by bool("mirror_front_camera", true)
     var saveLocation by bool("save_location", false)
-    var phantomSaveAsNew by bool("phantom_save_as_new", false)
+    var phantomSaveAsNew by bool("phantom_save_as_new", true)
     var defaultVirtualAperture by float("default_virtual_aperture", 0f)  // 默认虚化光圈，0表示关闭
     var useHdrScreenMode by bool("use_hdr_screen_mode", true)
     var deleteExported by bool("delete_exported", true)
@@ -652,6 +652,12 @@ class UserPreferences internal constructor(
     }
 
     internal var presetOrder by json(PRESET_ORDER_KEY, ::readPresetOrder, ::writePresetOrder)
+    /** 主界面预设快切槽位（只存预设 id）；null 表示用户从未配置，读取时按空槽位处理。 */
+    internal var presetQuickSlots by json(
+        PRESET_QUICK_SLOTS_KEY,
+        ::readPresetQuickSlots,
+        ::writePresetQuickSlots,
+    )
     internal var builtInPresetEditRevisions by json(
         BUILT_IN_PRESET_EDIT_REVISIONS_KEY,
         ::readBuiltInPresetEditRevisions,

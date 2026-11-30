@@ -728,6 +728,9 @@ fun NavigationHost(
                             onPresetManagementClick = {
                                 navController.navigate(Routes.PRESET_MANAGEMENT)
                             },
+                            onPresetQuickSwitchManageClick = {
+                                navController.navigate(Routes.PRESET_MANAGEMENT)
+                            },
                             modifier = Modifier.weight(1f)
                         )
                         GalleryDetailScreen(
@@ -789,6 +792,9 @@ fun NavigationHost(
                             navController.navigate(Routes.presetEditor(id))
                         },
                         onPresetManagementClick = {
+                            navController.navigate(Routes.PRESET_MANAGEMENT)
+                        },
+                        onPresetQuickSwitchManageClick = {
                             navController.navigate(Routes.PRESET_MANAGEMENT)
                         },
                     )

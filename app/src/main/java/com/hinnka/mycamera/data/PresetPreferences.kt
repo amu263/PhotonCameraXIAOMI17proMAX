@@ -13,6 +13,9 @@ import java.security.MessageDigest
 import java.util.Base64
 
 internal const val PRESET_ORDER_KEY = "preset_order_ids"
+internal const val PRESET_QUICK_SLOTS_KEY = "preset_quick_slots"
+/** 主界面预设快切的固定槽位数。 */
+internal const val PRESET_QUICK_SLOT_COUNT = 5
 internal const val BUILT_IN_PRESET_EDIT_REVISIONS_KEY = "built_in_preset_edit_revisions"
 
 private val builtInPresetsById = CameraPreset.BUILT_IN_PRESETS.associateBy { it.id }
@@ -75,6 +78,34 @@ internal fun readPresetOrder(json: String?): List<String>? = json?.let {
 }
 
 internal fun writePresetOrder(order: List<String>): String = JSONArray(order).toString()
+
+/**
+ * 预设快切槽位只保存预设 id 列表（空槽位为 null），不复制预设对象，
+ * 预设被修改后槽位自动跟随最新内容。
+ */
+internal fun readPresetQuickSlots(json: String?): List<String?>? = json?.let {
+    runCatching {
+        val slots = JSONArray(it)
+        normalizePresetQuickSlots(
+            List(slots.length()) { index ->
+                if (slots.isNull(index)) null else slots.optString(index).takeIf { id -> id.isNotBlank() }
+            }
+        )
+    }.getOrNull()
+}
+
+internal fun writePresetQuickSlots(slots: List<String?>): String =
+    JSONArray(normalizePresetQuickSlots(slots)).toString()
+
+/** 补齐到固定槽位数，并保证同一预设只出现在一个槽位。 */
+internal fun normalizePresetQuickSlots(slots: List<String?>): List<String?> {
+    val normalized = MutableList<String?>(PRESET_QUICK_SLOT_COUNT) { null }
+    val usedIds = mutableSetOf<String>()
+    slots.take(PRESET_QUICK_SLOT_COUNT).forEachIndexed { index, presetId ->
+        normalized[index] = presetId?.takeIf { it.isNotBlank() && usedIds.add(it) }
+    }
+    return normalized
+}
 
 internal fun readBuiltInPresetEditRevisions(json: String?): Map<String, String>? = json?.let {
     runCatching {
