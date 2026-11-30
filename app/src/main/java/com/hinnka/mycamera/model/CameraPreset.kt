@@ -252,36 +252,91 @@ data class CameraPreset(
                 ),
                 isBuiltIn = true
             ),
-            // 传奇一瞬：不挂徕卡联名水印的"传奇胶片"模拟，暖调负片、抬起暗部、微反差，
-            // 面向非联名机型的同源观感，同样默认五千万像素 + 3:2。
+            // ============ 传奇一瞬（对应小米 18 Pro 系列的三种画质方向）============
+            // 官方实现是"多帧 RAW 上传云端由端到端影像大模型处理"。端侧等价物就是 Photon 的
+            // Fotufilm 胶片引擎：在 RAW 域做胶片曲线 / 色彩匹配 / 颗粒 / 光晕，而不是在成片上套 LUT。
+            // 三个方向固定搭配五千万像素 + HDR+ 多帧，保证拿到最多的原始信息再做胶片建模。
+            // 传奇一瞬·黑白胶片：ACROS 100，细腻灰阶、克制的高光滚降。
             CameraPreset(
-                id = "builtin_legendary_moment",
-                name = "builtin_legendary_moment",
-                lutId = "ricoh_negative",
+                id = "builtin_legendary_mono",
+                name = "builtin_legendary_mono",
+                lutId = null,
                 colorRecipe = ColorRecipeParams.DEFAULT.copy(
-                    exposure = 0.02f,
-                    contrast = 1.05f,
-                    saturation = 1.06f,
-                    temperature = 0.06f,
-                    color = 0.14f,
-                    highlights = -0.12f,
-                    shadows = 0.14f,
-                    fade = 0.06f,
-                    clarity = 0.08f,
-                    primaryRedSaturation = 0.05f,
-                    primaryBlueSaturation = 0.03f,
+                    contrast = 1.06f,
+                    saturation = 0f,
+                    color = 0f,
+                    highlights = -0.06f,
+                    shadows = 0.05f,
                     masterCurvePoints = floatArrayOf(
-                        0.0f, 0.03f, 0.24f, 0.22f, 0.62f, 0.68f, 1.0f, 0.98f
+                        0.0f, 0.01f, 0.25f, 0.24f, 0.7f, 0.72f, 1.0f, 0.99f
                     )
                 ),
                 effects = EffectParams.DEFAULT.copy(
-                    vignette = -0.12f,
-                    filmGrain = 0.08f,
+                    vignette = -0.10f,
+                    filmGrain = 0.10f,
                 ),
-                aspectRatio = AspectRatio.RATIO_3_2.name,
                 frameId = "time",
+                rawRenderingEngine = RawRenderingEngine.Fotufilm.name,
+                rawFotufilmDocument = """{"stock":"acros100","paper":"endura-premier"}""",
                 capture = CapturePresetSettings(
                     highRes50Mp = true,
+                    hdrPlusEnabled = true,
+                ),
+                isBuiltIn = true
+            ),
+            // 传奇一瞬·传奇 CCD：柯达克罗姆 64 的浓郁发色，暗部实、红绿分明。
+            CameraPreset(
+                id = "builtin_legendary_ccd",
+                name = "builtin_legendary_ccd",
+                lutId = null,
+                colorRecipe = ColorRecipeParams.DEFAULT.copy(
+                    contrast = 1.10f,
+                    saturation = 1.08f,
+                    color = 0.16f,
+                    highlights = -0.10f,
+                    shadows = 0.04f,
+                    primaryRedSaturation = 0.06f,
+                    primaryBlueSaturation = 0.04f,
+                    masterCurvePoints = floatArrayOf(
+                        0.0f, 0.0f, 0.24f, 0.21f, 0.68f, 0.74f, 1.0f, 1.0f
+                    )
+                ),
+                effects = EffectParams.DEFAULT.copy(
+                    vignette = -0.14f,
+                ),
+                frameId = "time",
+                rawRenderingEngine = RawRenderingEngine.Fotufilm.name,
+                rawFotufilmDocument = """{"stock":"kodachrome64","paper":"endura-premier"}""",
+                capture = CapturePresetSettings(
+                    highRes50Mp = true,
+                    hdrPlusEnabled = true,
+                ),
+                isBuiltIn = true
+            ),
+            // 传奇一瞬·当代经典：Portra 400 的中性肤色与柔和高光，最耐看的一档。
+            CameraPreset(
+                id = "builtin_legendary_classic",
+                name = "builtin_legendary_classic",
+                lutId = null,
+                colorRecipe = ColorRecipeParams.DEFAULT.copy(
+                    contrast = 1.03f,
+                    saturation = 1.02f,
+                    highlights = -0.14f,
+                    shadows = 0.12f,
+                    masterCurvePoints = floatArrayOf(
+                        0.0f, 0.02f, 0.25f, 0.24f, 0.7f, 0.73f, 1.0f, 0.99f
+                    )
+                ),
+                effects = EffectParams.DEFAULT.copy(
+                    vignette = -0.08f,
+                    filmGrain = 0.05f,
+                ),
+                frameId = "time",
+                rawRenderingEngine = RawRenderingEngine.Fotufilm.name,
+                rawFotufilmDocument = """{"stock":"portra400","paper":"endura-premier"}""",
+                capture = CapturePresetSettings(
+                    highRes50Mp = true,
+                    hdrPlusEnabled = true,
                 ),
                 isBuiltIn = true
             ),

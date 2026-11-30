@@ -2027,8 +2027,10 @@ object GalleryManager {
                 // 保存到指定目录
                 val date = metadata.dateTaken ?: System.currentTimeMillis()
 
-                val lutName =
-                    metadata.lutId?.let { ContentRepository.getInstance(context).lutManager.getLutInfo(it)?.getName() }
+                // "无" 表示没有创作层 LUT（例如由 RAW 胶片引擎出图），此时不追加无意义的后缀。
+                val lutName = metadata.lutId
+                    ?.takeIf { it != "none" }
+                    ?.let { ContentRepository.getInstance(context).lutManager.getLutInfo(it)?.getName() }
                 var withSuffix = suffix?.let { "_$it" } ?: ""
                 lutName?.let {
                     withSuffix += ".$lutName"
@@ -2266,8 +2268,9 @@ object GalleryManager {
         val tempExportFile = File(context.cacheDir, "temp_export_${System.nanoTime()}.jpg")
         try {
             val date = metadata.dateTaken ?: System.currentTimeMillis()
-            val lutName =
-                metadata.lutId?.let { ContentRepository.getInstance(context).lutManager.getLutInfo(it)?.getName() }
+            val lutName = metadata.lutId
+                ?.takeIf { it != "none" }
+                ?.let { ContentRepository.getInstance(context).lutManager.getLutInfo(it)?.getName() }
             var withSuffix = suffix?.let { "_$it" } ?: ""
             lutName?.let { withSuffix += ".$it" }
             val filename =
