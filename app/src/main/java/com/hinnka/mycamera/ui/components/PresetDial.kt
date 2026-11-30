@@ -122,6 +122,7 @@ internal fun presetDisplayName(preset: CameraPreset): String {
         "builtin_legendary_mono" -> stringResource(R.string.preset_builtin_legendary_mono)
         "builtin_legendary_ccd" -> stringResource(R.string.preset_builtin_legendary_ccd)
         "builtin_legendary_classic" -> stringResource(R.string.preset_builtin_legendary_classic)
+        "builtin_legendary_portrait" -> stringResource(R.string.preset_builtin_legendary_portrait)
         else -> preset.name
     }
 }

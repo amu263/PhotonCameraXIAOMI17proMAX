@@ -300,6 +300,7 @@ private data class PresetLiveState(
             timerSeconds = timerSeconds,
             flashMode = PresetFlashMode.fromStateValue(flashMode).persistedValue,
             highRes50Mp = prefs.highRes50MpEnabled,
+            virtualAperture = prefs.defaultVirtualAperture.takeIf { it > 0f },
         )
 
     companion object {
@@ -1356,6 +1357,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             PresetFlashMode.fromPersistedValue(mode)?.let { cameraController.setFlashMode(it.stateValue) }
         }
         capture.mirrorFrontCamera?.let { cameraController.setMirrorFrontCameraEnabled(it) }
+        // 虚拟大光圈需要深度模型，setDefaultVirtualAperture 内部会校验是否已安装。
+        capture.virtualAperture?.let { setDefaultVirtualAperture(it) }
         val currentCameraId = state.value.currentCameraId
         // 已经是目标镜头时只调整变焦，避免一次多余的相机重开。
         val targetLensId = capture.cameraLensId?.takeIf { lensId ->
@@ -2060,7 +2063,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         syncPreference({ it.applyUltraHDR }, cameraController::setApplyUltraHDR)
-        syncPreference({ it.rawPreviewStream }, cameraController::setRawPreviewStream)
+        // 五千万像素强制 RAW 采集，但取景仍走 YUV：RAW 预览需要每帧全尺寸去马赛克，会把取景拖慢。
+        syncPreference(
+            { if (it.highRes50MpEnabled) RawPreviewStream.YUV else it.rawPreviewStream },
+            cameraController::setRawPreviewStream,
+        )
         syncPreference({ it.useP010 }, cameraController::setUseP010)
         syncPreference({ it.useP3ColorSpace }, cameraController::setUseP3ColorSpace)
         syncPreference({ it.videoAudioInputId }, cameraController::setVideoAudioInputId)

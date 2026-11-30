@@ -213,6 +213,10 @@ data class CameraPreset(
                 .toSortedMap()
         }
 
+        /** 小米"传奇一瞬"的两种镜头虚化焦段：35mm 人文 / 75mm 人像（按本机 23mm 主摄折算）。 */
+        private const val LEGENDARY_35MM_ZOOM = 35f / 23f
+        private const val LEGENDARY_75MM_ZOOM = 75f / 23f
+
         // 场景默认预设
         val BUILT_IN_PRESETS = listOf(
             CameraPreset(
@@ -279,6 +283,8 @@ data class CameraPreset(
                 rawRenderingEngine = RawRenderingEngine.Fotufilm.name,
                 rawFotufilmDocument = """{"stock":"acros100","paper":"endura-premier"}""",
                 capture = CapturePresetSettings(
+                    zoomRatio = LEGENDARY_35MM_ZOOM,
+                    virtualAperture = 2.0f,
                     highRes50Mp = true,
                     hdrPlusEnabled = true,
                 ),
@@ -308,6 +314,8 @@ data class CameraPreset(
                 rawRenderingEngine = RawRenderingEngine.Fotufilm.name,
                 rawFotufilmDocument = """{"stock":"kodachrome64","paper":"endura-premier"}""",
                 capture = CapturePresetSettings(
+                    zoomRatio = LEGENDARY_35MM_ZOOM,
+                    virtualAperture = 1.8f,
                     highRes50Mp = true,
                     hdrPlusEnabled = true,
                 ),
@@ -335,6 +343,39 @@ data class CameraPreset(
                 rawRenderingEngine = RawRenderingEngine.Fotufilm.name,
                 rawFotufilmDocument = """{"stock":"portra400","paper":"endura-premier"}""",
                 capture = CapturePresetSettings(
+                    zoomRatio = LEGENDARY_35MM_ZOOM,
+                    virtualAperture = 1.8f,
+                    highRes50Mp = true,
+                    hdrPlusEnabled = true,
+                ),
+                isBuiltIn = true
+            ),
+            // 传奇一瞬·75mm 人像：官方另一档 75mm 镜头虚化，配合 Spécial 大光圈做光学层次。
+            CameraPreset(
+                id = "builtin_legendary_portrait",
+                name = "builtin_legendary_portrait",
+                lutId = null,
+                colorRecipe = ColorRecipeParams.DEFAULT.copy(
+                    contrast = 1.04f,
+                    saturation = 1.04f,
+                    temperature = 0.02f,
+                    highlights = -0.16f,
+                    shadows = 0.10f,
+                    primaryRedSaturation = 0.04f,
+                    masterCurvePoints = floatArrayOf(
+                        0.0f, 0.02f, 0.25f, 0.25f, 0.72f, 0.74f, 1.0f, 0.99f
+                    )
+                ),
+                effects = EffectParams.DEFAULT.copy(
+                    vignette = -0.10f,
+                    filmGrain = 0.04f,
+                ),
+                frameId = "time",
+                rawRenderingEngine = RawRenderingEngine.Fotufilm.name,
+                rawFotufilmDocument = """{"stock":"portra400","paper":"endura-premier"}""",
+                capture = CapturePresetSettings(
+                    zoomRatio = LEGENDARY_75MM_ZOOM,
+                    virtualAperture = 1.4f,
                     highRes50Mp = true,
                     hdrPlusEnabled = true,
                 ),
@@ -463,13 +504,15 @@ data class CapturePresetSettings(
     val flashMode: String? = null,
     /** 五千万像素高像素输出。 */
     val highRes50Mp: Boolean? = null,
+    /** 虚拟大光圈值，0 表示关闭虚化；需要已安装深度模型才会生效。 */
+    val virtualAperture: Float? = null,
 ) {
     /** 是否至少声明了一项设置；全为 null 的快照等同于没有拍摄参数。 */
     fun hasValue(): Boolean =
         cameraLensId != null || zoomRatio != null || captureMode != null ||
             rawOutputUpscaleMode != null || hdrPlusEnabled != null ||
             mirrorFrontCamera != null || timerSeconds != null || flashMode != null ||
-            highRes50Mp != null
+            highRes50Mp != null || virtualAperture != null
 
     /** 归一化为可持久化的取值；没有任何有效项时返回 null。 */
     fun normalized(): CapturePresetSettings? {
@@ -481,6 +524,8 @@ data class CapturePresetSettings(
             rawOutputUpscaleMode = rawOutputUpscaleMode?.let { RawOutputUpscaleMode.fromName(it).name },
             timerSeconds = timerSeconds?.coerceIn(0, MAX_TIMER_SECONDS),
             flashMode = flashMode?.let { PresetFlashMode.fromPersistedValue(it)?.persistedValue },
+            virtualAperture = virtualAperture?.takeIf { it.isFinite() }
+                ?.coerceIn(0f, MAX_VIRTUAL_APERTURE),
         )
         return normalized.takeIf { it.hasValue() }
     }
@@ -500,13 +545,17 @@ data class CapturePresetSettings(
             (mirrorFrontCamera == null || mirrorFrontCamera == current.mirrorFrontCamera) &&
             (timerSeconds == null || timerSeconds == current.timerSeconds) &&
             (flashMode == null || flashMode == current.flashMode) &&
-            (highRes50Mp == null || highRes50Mp == current.highRes50Mp)
+            (highRes50Mp == null || highRes50Mp == current.highRes50Mp) &&
+            (virtualAperture == null ||
+                current.virtualAperture?.let { abs(it - virtualAperture) <= APERTURE_TOLERANCE } == true)
 
     companion object {
         const val MIN_ZOOM_RATIO = 0.1f
         const val MAX_ZOOM_RATIO = 200f
         const val MAX_TIMER_SECONDS = 60
         const val ZOOM_TOLERANCE = 0.01f
+        const val APERTURE_TOLERANCE = 0.05f
+        const val MAX_VIRTUAL_APERTURE = 16f
     }
 }
 
