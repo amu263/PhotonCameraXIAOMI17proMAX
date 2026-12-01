@@ -26,7 +26,7 @@ internal object DepthSubjectCropPlanner {
     )
 
     private const val HISTOGRAM_BINS = 256
-    private const val MIN_DEPTH_SEPARATION = 0.12
+    private const val MIN_DEPTH_SEPARATION = 0.20
     // A continuous depth ramp explains only about 75% of its variance with two classes.
     // Requiring 85% avoids interpreting ordinary perspective as a cuttable object boundary.
     private const val MIN_EXPLAINED_VARIANCE = 0.85

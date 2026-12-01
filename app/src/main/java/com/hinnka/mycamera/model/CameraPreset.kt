@@ -225,62 +225,88 @@ data class CameraPreset(
                 lutId = "standard",
                 colorRecipe = ColorRecipeParams.DEFAULT,
                 effects = EffectParams.DEFAULT,
+                capture = CapturePresetSettings(
+                    // 默认预设不启用深度虚化，避免误虚。
+                    virtualAperture = 0f,
+                ),
                 isBuiltIn = true
             ),
             // ===== 徕卡一瞬（LEICA MOMENT）=====
-            // 复刻 LEICA M9 的 CCD 观感：发色浓郁但不偏黄，高光压住、暗角克制。
-            // 走 LUT 的 YUV 路径：不强制 RAW、不强制高像素，避免上采样放大噪声与涂抹。
+            // 肤色优先的徕卡观感：LUT 降强度保留胶片味，再用 skin/red/orange 色带把肤色拉回
+            // 白皙细腻；同时抬高曝光、压掉暗部雾化。五千万像素由超分输出，靠 RAW 锐化补偿。
             CameraPreset(
                 id = "builtin_leica_m9_moment",
                 name = "builtin_leica_m9_moment",
                 lutId = "leica_m9",
                 colorRecipe = ColorRecipeParams.DEFAULT.copy(
-                    exposure = -0.10f,
-                    contrast = 1.06f,
-                    saturation = 1.04f,
-                    color = 0.10f,
-                    temperature = -0.03f,
-                    highlights = -0.10f,
-                    shadows = 0.05f,
-                    primaryRedSaturation = 0.04f,
-                    primaryBlueSaturation = 0.03f,
+                    lutIntensity = 0.55f,
+                    exposure = 0.12f,
+                    contrast = 1.03f,
+                    saturation = 1.02f,
+                    temperature = -0.04f,
+                    tint = -0.02f,
+                    highlights = -0.06f,
+                    shadows = 0.02f,
+                    clarity = 0.08f,
+                    sharpness = 0.06f,
+                    skinHue = 0.04f,
+                    skinChroma = -0.12f,
+                    skinLightness = 0.16f,
+                    redChroma = -0.12f,
+                    redLightness = 0.06f,
+                    orangeChroma = -0.08f,
+                    orangeLightness = 0.10f,
+                    primaryRedSaturation = -0.06f,
                     masterCurvePoints = floatArrayOf(
-                        0.0f, 0.0f, 0.24f, 0.23f, 0.68f, 0.74f, 1.0f, 1.0f
+                        0.0f, 0.01f, 0.30f, 0.33f, 0.72f, 0.76f, 1.0f, 1.0f
                     )
                 ),
                 effects = EffectParams.DEFAULT.copy(
-                    vignette = -0.12f,
+                    vignette = -0.06f,
                 ),
                 aspectRatio = AspectRatio.RATIO_3_2.name,
                 frameId = "leica_moment",
+                rawMaxSharpening = 1.45f,
+                rawMaxNoiseReduction = 0.70f,
+                rawMaxChromaNoiseReduction = 0.85f,
                 capture = CapturePresetSettings(
                     captureMode = PresetCaptureMode.PHOTO.persistedValue,
+                    highRes50Mp = true,
+                    // 默认不启用深度虚化，避免误虚。
+                    virtualAperture = 0f,
                 ),
                 isBuiltIn = true
             ),
-            // 徕卡一瞬·黑白：LEICA M3 配 MONOPAN 50 的细腻灰阶。
+            // 徕卡一瞬·黑白：M3 + MONOPAN 50 的细腻灰阶。
             CameraPreset(
                 id = "builtin_leica_moment_mono",
                 name = "builtin_leica_moment_mono",
                 lutId = "monochrome",
                 colorRecipe = ColorRecipeParams.DEFAULT.copy(
-                    contrast = 1.14f,
+                    lutIntensity = 0.85f,
+                    exposure = 0.08f,
+                    contrast = 1.06f,
                     saturation = 0f,
-                    color = 0f,
-                    highlights = -0.06f,
-                    shadows = 0.05f,
+                    highlights = -0.05f,
+                    shadows = 0.04f,
+                    clarity = 0.06f,
+                    skinLightness = 0.10f,
                     masterCurvePoints = floatArrayOf(
-                        0.0f, 0.01f, 0.25f, 0.24f, 0.70f, 0.72f, 1.0f, 0.99f
+                        0.0f, 0.01f, 0.28f, 0.27f, 0.74f, 0.76f, 1.0f, 1.0f
                     )
                 ),
                 effects = EffectParams.DEFAULT.copy(
-                    vignette = -0.14f,
-                    filmGrain = 0.10f,
+                    vignette = -0.10f,
+                    filmGrain = 0.08f,
                 ),
                 aspectRatio = AspectRatio.RATIO_3_2.name,
                 frameId = "leica_moment",
+                rawMaxSharpening = 1.35f,
+                rawMaxNoiseReduction = 0.75f,
                 capture = CapturePresetSettings(
                     captureMode = PresetCaptureMode.PHOTO.persistedValue,
+                    highRes50Mp = true,
+                    virtualAperture = 0f,
                 ),
                 isBuiltIn = true
             ),
@@ -291,48 +317,64 @@ data class CameraPreset(
                 name = "builtin_legendary_mono",
                 lutId = "monochrome",
                 colorRecipe = ColorRecipeParams.DEFAULT.copy(
-                    contrast = 1.05f,
+                    lutIntensity = 0.80f,
+                    exposure = 0.06f,
+                    contrast = 1.03f,
                     saturation = 0f,
-                    color = 0f,
-                    highlights = -0.05f,
-                    shadows = 0.06f,
+                    highlights = -0.04f,
+                    shadows = 0.05f,
+                    skinLightness = 0.08f,
                     masterCurvePoints = floatArrayOf(
-                        0.0f, 0.02f, 0.26f, 0.25f, 0.72f, 0.73f, 1.0f, 0.98f
+                        0.0f, 0.02f, 0.30f, 0.30f, 0.74f, 0.75f, 1.0f, 0.99f
                     )
                 ),
                 effects = EffectParams.DEFAULT.copy(
-                    vignette = -0.08f,
-                    filmGrain = 0.08f,
+                    vignette = -0.05f,
+                    filmGrain = 0.06f,
                 ),
                 frameId = "legendary_moment",
+                rawMaxSharpening = 1.35f,
+                rawMaxNoiseReduction = 0.75f,
                 capture = CapturePresetSettings(
                     captureMode = PresetCaptureMode.PHOTO.persistedValue,
+                    highRes50Mp = true,
+                    virtualAperture = 0f,
                 ),
                 isBuiltIn = true
             ),
-            // 传奇一瞬·传奇 CCD：正片式的浓艳发色，暗部扎实但不脏。
+            // 传奇一瞬·传奇 CCD：正片式的浓艳发色，但把红/橙收住，肤色不烧。
             CameraPreset(
                 id = "builtin_legendary_ccd",
                 name = "builtin_legendary_ccd",
                 lutId = "ricoh_positive",
                 colorRecipe = ColorRecipeParams.DEFAULT.copy(
-                    contrast = 1.05f,
-                    saturation = 1.06f,
-                    color = 0.12f,
-                    temperature = -0.02f,
-                    highlights = -0.08f,
-                    shadows = 0.04f,
-                    primaryRedSaturation = 0.04f,
+                    lutIntensity = 0.50f,
+                    exposure = 0.10f,
+                    contrast = 1.02f,
+                    saturation = 1.03f,
+                    temperature = -0.03f,
+                    highlights = -0.05f,
+                    clarity = 0.06f,
+                    skinChroma = -0.12f,
+                    skinLightness = 0.14f,
+                    redChroma = -0.10f,
+                    orangeChroma = -0.06f,
+                    orangeLightness = 0.08f,
                     masterCurvePoints = floatArrayOf(
-                        0.0f, 0.0f, 0.25f, 0.23f, 0.70f, 0.74f, 1.0f, 1.0f
+                        0.0f, 0.01f, 0.30f, 0.32f, 0.72f, 0.75f, 1.0f, 1.0f
                     )
                 ),
                 effects = EffectParams.DEFAULT.copy(
-                    vignette = -0.10f,
+                    vignette = -0.06f,
                 ),
                 frameId = "legendary_moment",
+                rawMaxSharpening = 1.45f,
+                rawMaxNoiseReduction = 0.70f,
+                rawMaxChromaNoiseReduction = 0.85f,
                 capture = CapturePresetSettings(
                     captureMode = PresetCaptureMode.PHOTO.persistedValue,
+                    highRes50Mp = true,
+                    virtualAperture = 0f,
                 ),
                 isBuiltIn = true
             ),
@@ -342,46 +384,69 @@ data class CameraPreset(
                 name = "builtin_legendary_classic",
                 lutId = "standard",
                 colorRecipe = ColorRecipeParams.DEFAULT.copy(
-                    contrast = 1.02f,
+                    lutIntensity = 1.0f,
+                    exposure = 0.08f,
+                    contrast = 1.01f,
                     saturation = 1.00f,
                     temperature = -0.02f,
-                    highlights = -0.12f,
-                    shadows = 0.09f,
+                    highlights = -0.06f,
+                    shadows = 0.03f,
+                    clarity = 0.05f,
+                    skinChroma = -0.08f,
+                    skinLightness = 0.12f,
+                    redChroma = -0.06f,
                     masterCurvePoints = floatArrayOf(
-                        0.0f, 0.02f, 0.25f, 0.25f, 0.72f, 0.74f, 1.0f, 0.99f
+                        0.0f, 0.01f, 0.30f, 0.32f, 0.74f, 0.76f, 1.0f, 1.0f
                     )
                 ),
                 effects = EffectParams.DEFAULT.copy(
-                    vignette = -0.06f,
-                    filmGrain = 0.04f,
+                    vignette = -0.04f,
+                    filmGrain = 0.03f,
                 ),
                 frameId = "legendary_moment",
+                rawMaxSharpening = 1.40f,
+                rawMaxNoiseReduction = 0.75f,
                 capture = CapturePresetSettings(
                     captureMode = PresetCaptureMode.PHOTO.persistedValue,
+                    highRes50Mp = true,
+                    virtualAperture = 0f,
                 ),
                 isBuiltIn = true
             ),
-            // 传奇一瞬·75mm 人像：长焦压缩带来自然的五官比例，肤色优先。
+            // 传奇一瞬·人像：肤色白皙优先，红橙两带整体收敛，轻微提亮。
             CameraPreset(
                 id = "builtin_legendary_portrait",
                 name = "builtin_legendary_portrait",
                 lutId = "canon_portrait",
                 colorRecipe = ColorRecipeParams.DEFAULT.copy(
+                    lutIntensity = 0.60f,
+                    exposure = 0.14f,
                     contrast = 1.00f,
                     saturation = 1.00f,
-                    temperature = -0.02f,
-                    highlights = -0.12f,
-                    shadows = 0.10f,
+                    temperature = -0.03f,
+                    highlights = -0.08f,
+                    shadows = 0.02f,
+                    clarity = 0.04f,
+                    sharpness = 0.04f,
+                    skinChroma = -0.14f,
+                    skinLightness = 0.18f,
+                    redChroma = -0.10f,
+                    redLightness = 0.05f,
+                    orangeLightness = 0.12f,
                     masterCurvePoints = floatArrayOf(
-                        0.0f, 0.02f, 0.25f, 0.25f, 0.73f, 0.75f, 1.0f, 0.99f
+                        0.0f, 0.02f, 0.30f, 0.33f, 0.74f, 0.77f, 1.0f, 1.0f
                     )
                 ),
                 effects = EffectParams.DEFAULT.copy(
-                    vignette = -0.06f,
+                    vignette = -0.04f,
                 ),
                 frameId = "legendary_moment",
+                rawMaxSharpening = 1.35f,
+                rawMaxNoiseReduction = 0.75f,
                 capture = CapturePresetSettings(
                     captureMode = PresetCaptureMode.PHOTO.persistedValue,
+                    highRes50Mp = true,
+                    virtualAperture = 0f,
                 ),
                 isBuiltIn = true
             ),
