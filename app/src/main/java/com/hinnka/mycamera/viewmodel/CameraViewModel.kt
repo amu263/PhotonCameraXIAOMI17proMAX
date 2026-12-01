@@ -1346,6 +1346,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             reopenCamera()
         }
         presetLoadJob?.join()
+        // 拍摄模式切换会重建相机会话并重置变焦，预设声明的变焦要在最后再补一次。
+        presetCapture?.zoomRatio?.let { ratio ->
+            viewModelScope.launch {
+                delay(400L)
+                setZoomRatio(ratio)
+            }
+        }
     }
 
     /**

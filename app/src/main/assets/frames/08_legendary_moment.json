@@ -1,0 +1,74 @@
+{
+    "id": "legendary_moment",
+    "name": {
+        "en": "Legendary Moment",
+        "zh": "传奇一瞬"
+    },
+    "version": 2,
+    "editable": true,
+    "layout": {
+        "position": "BOTTOM",
+        "height": 216,
+        "backgroundColor": "#121212",
+        "padding": 30,
+        "designSize": {
+            "width": 4096,
+            "height": 3072
+        },
+        "verticalPadding": 30,
+        "elementSpacing": 24,
+        "lineSpacing": 12
+    },
+    "elements": [
+        {
+            "type": "text",
+            "textType": "CUSTOM",
+            "overrideText": "传奇一瞬",
+            "alignment": "START",
+            "fontSize": 46,
+            "color": "#E8D8AE",
+            "fontWeight": "BOLD",
+            "line": 0
+        },
+        {
+            "type": "text",
+            "textType": "FILTER_NAME",
+            "alignment": "START",
+            "fontSize": 36,
+            "color": "#9C9C9C",
+            "line": 1
+        },
+        {
+            "type": "text",
+            "textType": "DATETIME",
+            "alignment": "END",
+            "fontSize": 36,
+            "color": "#9C9C9C",
+            "line": 0
+        },
+        {
+            "type": "text",
+            "textType": "FOCAL_LENGTH_35MM",
+            "alignment": "END",
+            "fontSize": 36,
+            "color": "#9C9C9C",
+            "line": 1
+        },
+        {
+            "type": "text",
+            "textType": "APERTURE",
+            "alignment": "END",
+            "fontSize": 36,
+            "color": "#9C9C9C",
+            "line": 1
+        },
+        {
+            "type": "text",
+            "textType": "ISO",
+            "alignment": "END",
+            "fontSize": 36,
+            "color": "#9C9C9C",
+            "line": 1
+        }
+    ]
+}

@@ -1206,12 +1206,13 @@
     <string name="preset_builtin_monochrome">Monochrome</string>
     <string name="preset_builtin_cinematic">Cinematic</string>
     <string name="preset_builtin_leica_m9_moment">Leica Moment</string>
+    <string name="preset_builtin_leica_moment_mono">Leica Moment · Mono</string>
     <string name="preset_builtin_leica_classic">Leica Classic</string>
     <string name="preset_builtin_leica_vivid">Leica Vibrant</string>
     <string name="preset_builtin_legendary_mono">Legendary Moment · Mono Film</string>
     <string name="preset_builtin_legendary_ccd">Legendary Moment · Legendary CCD</string>
     <string name="preset_builtin_legendary_classic">Legendary Moment · Contemporary Classic</string>
-    <string name="preset_builtin_legendary_portrait">Legendary Moment · 75mm Portrait</string>
+    <string name="preset_builtin_legendary_portrait">Legendary Moment · Portrait</string>
     <string name="settings_high_res_50mp">50MP Ultra Pixel</string>
     <string name="settings_high_res_50mp_summary">RAW capture with 2x super resolution, every lens outputs 8192×6144</string>
     <string name="preset_save">Save</string>

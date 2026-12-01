@@ -227,157 +227,161 @@ data class CameraPreset(
                 effects = EffectParams.DEFAULT,
                 isBuiltIn = true
             ),
-            // 徕卡一瞬：复刻 LEICA M9 的 CCD 质感。浓郁色彩 + 压暗高光 + 轻微暗角，
-            // 3:2 全画幅画幅与徕卡限定水印，同时默认开启五千万像素。
+            // ===== 徕卡一瞬（LEICA MOMENT）=====
+            // 复刻 LEICA M9 的 CCD 观感：发色浓郁但不偏黄，高光压住、暗角克制。
+            // 走 LUT 的 YUV 路径：不强制 RAW、不强制高像素，避免上采样放大噪声与涂抹。
             CameraPreset(
                 id = "builtin_leica_m9_moment",
                 name = "builtin_leica_m9_moment",
                 lutId = "leica_m9",
                 colorRecipe = ColorRecipeParams.DEFAULT.copy(
-                    exposure = -0.18f,
-                    contrast = 1.09f,
-                    saturation = 1.02f,
-                    color = 0.17f,
-                    highlights = -0.08f,
-                    shadows = 0.07f,
-                    primaryRedSaturation = 0.07f,
-                    primaryBlueSaturation = 0.05f,
+                    exposure = -0.10f,
+                    contrast = 1.06f,
+                    saturation = 1.04f,
+                    color = 0.10f,
+                    temperature = -0.03f,
+                    highlights = -0.10f,
+                    shadows = 0.05f,
+                    primaryRedSaturation = 0.04f,
+                    primaryBlueSaturation = 0.03f,
                     masterCurvePoints = floatArrayOf(
-                        0.0f, 0.0f, 0.22f, 0.20f, 0.66f, 0.75f, 1.0f, 1.0f
+                        0.0f, 0.0f, 0.24f, 0.23f, 0.68f, 0.74f, 1.0f, 1.0f
                     )
                 ),
                 effects = EffectParams.DEFAULT.copy(
-                    vignette = -0.22f,
+                    vignette = -0.12f,
                 ),
                 aspectRatio = AspectRatio.RATIO_3_2.name,
-                frameId = "leica",
+                frameId = "leica_moment",
                 capture = CapturePresetSettings(
-                    highRes50Mp = true,
+                    captureMode = PresetCaptureMode.PHOTO.persistedValue,
                 ),
                 isBuiltIn = true
             ),
-            // ============ 传奇一瞬（对应小米 18 Pro 系列的三种画质方向）============
-            // 官方实现是"多帧 RAW 上传云端由端到端影像大模型处理"。端侧等价物就是 Photon 的
-            // Fotufilm 胶片引擎：在 RAW 域做胶片曲线 / 色彩匹配 / 颗粒 / 光晕，而不是在成片上套 LUT。
-            // 三个方向固定搭配五千万像素 + HDR+ 多帧，保证拿到最多的原始信息再做胶片建模。
-            // 传奇一瞬·黑白胶片：ACROS 100，细腻灰阶、克制的高光滚降。
+            // 徕卡一瞬·黑白：LEICA M3 配 MONOPAN 50 的细腻灰阶。
             CameraPreset(
-                id = "builtin_legendary_mono",
-                name = "builtin_legendary_mono",
-                lutId = null,
+                id = "builtin_leica_moment_mono",
+                name = "builtin_leica_moment_mono",
+                lutId = "monochrome",
                 colorRecipe = ColorRecipeParams.DEFAULT.copy(
-                    contrast = 1.06f,
+                    contrast = 1.14f,
                     saturation = 0f,
                     color = 0f,
                     highlights = -0.06f,
                     shadows = 0.05f,
                     masterCurvePoints = floatArrayOf(
-                        0.0f, 0.01f, 0.25f, 0.24f, 0.7f, 0.72f, 1.0f, 0.99f
-                    )
-                ),
-                effects = EffectParams.DEFAULT.copy(
-                    vignette = -0.10f,
-                    filmGrain = 0.10f,
-                ),
-                frameId = "time",
-                rawRenderingEngine = RawRenderingEngine.Fotufilm.name,
-                rawFotufilmDocument = """{"stock":"acros100","paper":"endura-premier"}""",
-                capture = CapturePresetSettings(
-                    zoomRatio = LEGENDARY_35MM_ZOOM,
-                    virtualAperture = 2.0f,
-                    highRes50Mp = true,
-                    hdrPlusEnabled = true,
-                ),
-                isBuiltIn = true
-            ),
-            // 传奇一瞬·传奇 CCD：柯达克罗姆 64 的浓郁发色，暗部实、红绿分明。
-            CameraPreset(
-                id = "builtin_legendary_ccd",
-                name = "builtin_legendary_ccd",
-                lutId = null,
-                colorRecipe = ColorRecipeParams.DEFAULT.copy(
-                    contrast = 1.10f,
-                    saturation = 1.08f,
-                    color = 0.16f,
-                    highlights = -0.10f,
-                    shadows = 0.04f,
-                    primaryRedSaturation = 0.06f,
-                    primaryBlueSaturation = 0.04f,
-                    masterCurvePoints = floatArrayOf(
-                        0.0f, 0.0f, 0.24f, 0.21f, 0.68f, 0.74f, 1.0f, 1.0f
+                        0.0f, 0.01f, 0.25f, 0.24f, 0.70f, 0.72f, 1.0f, 0.99f
                     )
                 ),
                 effects = EffectParams.DEFAULT.copy(
                     vignette = -0.14f,
+                    filmGrain = 0.10f,
                 ),
-                frameId = "time",
-                rawRenderingEngine = RawRenderingEngine.Fotufilm.name,
-                rawFotufilmDocument = """{"stock":"kodachrome64","paper":"endura-premier"}""",
+                aspectRatio = AspectRatio.RATIO_3_2.name,
+                frameId = "leica_moment",
                 capture = CapturePresetSettings(
-                    zoomRatio = LEGENDARY_35MM_ZOOM,
-                    virtualAperture = 1.8f,
-                    highRes50Mp = true,
-                    hdrPlusEnabled = true,
+                    captureMode = PresetCaptureMode.PHOTO.persistedValue,
                 ),
                 isBuiltIn = true
             ),
-            // 传奇一瞬·当代经典：Portra 400 的中性肤色与柔和高光，最耐看的一档。
+            // ===== 传奇一瞬（LEGENDARY MOMENT）=====
+            // 传奇一瞬·黑白胶片：柔和灰阶、轻微颗粒。
             CameraPreset(
-                id = "builtin_legendary_classic",
-                name = "builtin_legendary_classic",
-                lutId = null,
+                id = "builtin_legendary_mono",
+                name = "builtin_legendary_mono",
+                lutId = "monochrome",
                 colorRecipe = ColorRecipeParams.DEFAULT.copy(
-                    contrast = 1.03f,
-                    saturation = 1.02f,
-                    highlights = -0.14f,
-                    shadows = 0.12f,
+                    contrast = 1.05f,
+                    saturation = 0f,
+                    color = 0f,
+                    highlights = -0.05f,
+                    shadows = 0.06f,
                     masterCurvePoints = floatArrayOf(
-                        0.0f, 0.02f, 0.25f, 0.24f, 0.7f, 0.73f, 1.0f, 0.99f
+                        0.0f, 0.02f, 0.26f, 0.25f, 0.72f, 0.73f, 1.0f, 0.98f
                     )
                 ),
                 effects = EffectParams.DEFAULT.copy(
                     vignette = -0.08f,
-                    filmGrain = 0.05f,
+                    filmGrain = 0.08f,
                 ),
-                frameId = "time",
-                rawRenderingEngine = RawRenderingEngine.Fotufilm.name,
-                rawFotufilmDocument = """{"stock":"portra400","paper":"endura-premier"}""",
+                frameId = "legendary_moment",
                 capture = CapturePresetSettings(
-                    zoomRatio = LEGENDARY_35MM_ZOOM,
-                    virtualAperture = 1.8f,
-                    highRes50Mp = true,
-                    hdrPlusEnabled = true,
+                    captureMode = PresetCaptureMode.PHOTO.persistedValue,
                 ),
                 isBuiltIn = true
             ),
-            // 传奇一瞬·75mm 人像：官方另一档 75mm 镜头虚化，配合 Spécial 大光圈做光学层次。
+            // 传奇一瞬·传奇 CCD：正片式的浓艳发色，暗部扎实但不脏。
             CameraPreset(
-                id = "builtin_legendary_portrait",
-                name = "builtin_legendary_portrait",
-                lutId = null,
+                id = "builtin_legendary_ccd",
+                name = "builtin_legendary_ccd",
+                lutId = "ricoh_positive",
                 colorRecipe = ColorRecipeParams.DEFAULT.copy(
-                    contrast = 1.04f,
-                    saturation = 1.04f,
-                    temperature = 0.02f,
-                    highlights = -0.16f,
-                    shadows = 0.10f,
+                    contrast = 1.05f,
+                    saturation = 1.06f,
+                    color = 0.12f,
+                    temperature = -0.02f,
+                    highlights = -0.08f,
+                    shadows = 0.04f,
                     primaryRedSaturation = 0.04f,
+                    masterCurvePoints = floatArrayOf(
+                        0.0f, 0.0f, 0.25f, 0.23f, 0.70f, 0.74f, 1.0f, 1.0f
+                    )
+                ),
+                effects = EffectParams.DEFAULT.copy(
+                    vignette = -0.10f,
+                ),
+                frameId = "legendary_moment",
+                capture = CapturePresetSettings(
+                    captureMode = PresetCaptureMode.PHOTO.persistedValue,
+                ),
+                isBuiltIn = true
+            ),
+            // 传奇一瞬·当代经典：中性发色、柔和高光，最耐看的一档。
+            CameraPreset(
+                id = "builtin_legendary_classic",
+                name = "builtin_legendary_classic",
+                lutId = "standard",
+                colorRecipe = ColorRecipeParams.DEFAULT.copy(
+                    contrast = 1.02f,
+                    saturation = 1.00f,
+                    temperature = -0.02f,
+                    highlights = -0.12f,
+                    shadows = 0.09f,
                     masterCurvePoints = floatArrayOf(
                         0.0f, 0.02f, 0.25f, 0.25f, 0.72f, 0.74f, 1.0f, 0.99f
                     )
                 ),
                 effects = EffectParams.DEFAULT.copy(
-                    vignette = -0.10f,
+                    vignette = -0.06f,
                     filmGrain = 0.04f,
                 ),
-                frameId = "time",
-                rawRenderingEngine = RawRenderingEngine.Fotufilm.name,
-                rawFotufilmDocument = """{"stock":"portra400","paper":"endura-premier"}""",
+                frameId = "legendary_moment",
                 capture = CapturePresetSettings(
-                    zoomRatio = LEGENDARY_75MM_ZOOM,
-                    virtualAperture = 1.4f,
-                    highRes50Mp = true,
-                    hdrPlusEnabled = true,
+                    captureMode = PresetCaptureMode.PHOTO.persistedValue,
+                ),
+                isBuiltIn = true
+            ),
+            // 传奇一瞬·75mm 人像：长焦压缩带来自然的五官比例，肤色优先。
+            CameraPreset(
+                id = "builtin_legendary_portrait",
+                name = "builtin_legendary_portrait",
+                lutId = "canon_portrait",
+                colorRecipe = ColorRecipeParams.DEFAULT.copy(
+                    contrast = 1.00f,
+                    saturation = 1.00f,
+                    temperature = -0.02f,
+                    highlights = -0.12f,
+                    shadows = 0.10f,
+                    masterCurvePoints = floatArrayOf(
+                        0.0f, 0.02f, 0.25f, 0.25f, 0.73f, 0.75f, 1.0f, 0.99f
+                    )
+                ),
+                effects = EffectParams.DEFAULT.copy(
+                    vignette = -0.06f,
+                ),
+                frameId = "legendary_moment",
+                capture = CapturePresetSettings(
+                    captureMode = PresetCaptureMode.PHOTO.persistedValue,
                 ),
                 isBuiltIn = true
             ),

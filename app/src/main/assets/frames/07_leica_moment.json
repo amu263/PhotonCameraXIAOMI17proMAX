@@ -1,0 +1,87 @@
+{
+    "id": "leica_moment",
+    "name": {
+        "en": "Leica Moment",
+        "zh": "徕卡一瞬"
+    },
+    "version": 2,
+    "editable": true,
+    "layout": {
+        "position": "BORDER",
+        "height": 208,
+        "backgroundColor": "#FFFFFF",
+        "padding": 26,
+        "borderWidth": 14,
+        "borderHeight": 14,
+        "designSize": {
+            "width": 4096,
+            "height": 3072
+        },
+        "verticalPadding": 26,
+        "elementSpacing": 22,
+        "lineSpacing": 10
+    },
+    "elements": [
+        {
+            "type": "logo",
+            "logoType": "BRAND",
+            "overrideSource": "leica",
+            "alignment": "START",
+            "margin": 22,
+            "line": -1,
+            "width": 92
+        },
+        {
+            "type": "text",
+            "textType": "CUSTOM",
+            "overrideText": "LEICA MOMENT",
+            "alignment": "START",
+            "fontSize": 34,
+            "color": "#B01212",
+            "fontWeight": "BOLD",
+            "line": 0
+        },
+        {
+            "type": "text",
+            "textType": "DEVICE_MODEL",
+            "alignment": "START",
+            "fontSize": 46,
+            "color": "#111111",
+            "fontWeight": "BOLD",
+            "line": 1
+        },
+        {
+            "type": "text",
+            "textType": "APERTURE",
+            "alignment": "END",
+            "fontSize": 38,
+            "color": "#6B6B6B",
+            "line": 0
+        },
+        {
+            "type": "text",
+            "textType": "SHUTTER_SPEED",
+            "alignment": "END",
+            "fontSize": 38,
+            "color": "#6B6B6B",
+            "line": 0
+        },
+        {
+            "type": "text",
+            "textType": "ISO",
+            "alignment": "END",
+            "fontSize": 38,
+            "color": "#6B6B6B",
+            "line": 0
+        },
+        {
+            "type": "text",
+            "textType": "FILTER_NAME",
+            "alignment": "END",
+            "fontSize": 44,
+            "color": "#111111",
+            "fontWeight": "BOLD",
+            "line": 1
+        }
+    ]
+}

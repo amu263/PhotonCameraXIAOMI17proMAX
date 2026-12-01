@@ -1187,12 +1187,13 @@
     <string name="preset_builtin_monochrome">黑白纪实</string>
     <string name="preset_builtin_cinematic">电影宽幅</string>
     <string name="preset_builtin_leica_m9_moment">徕卡一瞬</string>
+    <string name="preset_builtin_leica_moment_mono">徕卡一瞬·黑白</string>
     <string name="preset_builtin_leica_classic">徕卡经典</string>
     <string name="preset_builtin_leica_vivid">徕卡生动</string>
     <string name="preset_builtin_legendary_mono">传奇一瞬·黑白胶片</string>
     <string name="preset_builtin_legendary_ccd">传奇一瞬·传奇CCD</string>
     <string name="preset_builtin_legendary_classic">传奇一瞬·当代经典</string>
-    <string name="preset_builtin_legendary_portrait">传奇一瞬·75mm 人像</string>
+    <string name="preset_builtin_legendary_portrait">传奇一瞬·人像</string>
     <string name="settings_high_res_50mp">五千万像素</string>
     <string name="settings_high_res_50mp_summary">RAW 采集 + 2× 超分，各镜头均输出 8192×6144</string>
     <string name="preset_save">保存</string>
