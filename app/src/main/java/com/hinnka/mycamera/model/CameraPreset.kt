@@ -240,10 +240,10 @@ data class CameraPreset(
                 lutId = "leica_m9",
                 colorRecipe = ColorRecipeParams.DEFAULT.copy(
                     lutIntensity = 0.55f,
-                    exposure = 0.12f,
+                    exposure = 0.18f,
                     contrast = 1.03f,
                     saturation = 1.02f,
-                    temperature = -0.04f,
+                    temperature = -0.06f,
                     tint = -0.02f,
                     highlights = -0.06f,
                     shadows = 0.02f,
@@ -266,12 +266,16 @@ data class CameraPreset(
                 ),
                 aspectRatio = AspectRatio.RATIO_3_2.name,
                 frameId = "leica_moment",
-                rawMaxSharpening = 1.45f,
-                rawMaxNoiseReduction = 0.70f,
-                rawMaxChromaNoiseReduction = 0.85f,
+                rawMaxSharpening = 1.20f,
+                // 保留皮肤纹理：亮度降噪压到极低，靠色度降噪控彩噪。
+                rawMaxNoiseReduction = 0.15f,
+                rawMaxChromaNoiseReduction = 0.55f,
                 capture = CapturePresetSettings(
                     captureMode = PresetCaptureMode.PHOTO.persistedValue,
                     highRes50Mp = true,
+                    // 非 AI 上采样，避免塑料感；关闭 HDR+ 多帧，避免细节被帧间平均抹平。
+                    rawOutputUpscaleMode = "LANCZOS3",
+                    hdrPlusEnabled = false,
                     // 默认不启用深度虚化，避免误虚。
                     virtualAperture = 0f,
                 ),
@@ -284,7 +288,7 @@ data class CameraPreset(
                 lutId = "monochrome",
                 colorRecipe = ColorRecipeParams.DEFAULT.copy(
                     lutIntensity = 0.85f,
-                    exposure = 0.08f,
+                    exposure = 0.20f,
                     contrast = 1.06f,
                     saturation = 0f,
                     highlights = -0.05f,
@@ -301,11 +305,15 @@ data class CameraPreset(
                 ),
                 aspectRatio = AspectRatio.RATIO_3_2.name,
                 frameId = "leica_moment",
-                rawMaxSharpening = 1.35f,
-                rawMaxNoiseReduction = 0.75f,
+                rawMaxSharpening = 1.15f,
+                rawMaxNoiseReduction = 0.15f,
+                rawMaxChromaNoiseReduction = 0.55f,
                 capture = CapturePresetSettings(
                     captureMode = PresetCaptureMode.PHOTO.persistedValue,
                     highRes50Mp = true,
+                    // 非 AI 上采样，避免塑料感；关闭 HDR+ 多帧，避免细节被帧间平均抹平。
+                    rawOutputUpscaleMode = "LANCZOS3",
+                    hdrPlusEnabled = false,
                     virtualAperture = 0f,
                 ),
                 isBuiltIn = true
@@ -318,7 +326,7 @@ data class CameraPreset(
                 lutId = "monochrome",
                 colorRecipe = ColorRecipeParams.DEFAULT.copy(
                     lutIntensity = 0.80f,
-                    exposure = 0.06f,
+                    exposure = 0.12f,
                     contrast = 1.03f,
                     saturation = 0f,
                     highlights = -0.04f,
@@ -333,11 +341,15 @@ data class CameraPreset(
                     filmGrain = 0.06f,
                 ),
                 frameId = "legendary_moment",
-                rawMaxSharpening = 1.35f,
-                rawMaxNoiseReduction = 0.75f,
+                rawMaxSharpening = 1.15f,
+                rawMaxNoiseReduction = 0.15f,
+                rawMaxChromaNoiseReduction = 0.55f,
                 capture = CapturePresetSettings(
                     captureMode = PresetCaptureMode.PHOTO.persistedValue,
                     highRes50Mp = true,
+                    // 非 AI 上采样，避免塑料感；关闭 HDR+ 多帧，避免细节被帧间平均抹平。
+                    rawOutputUpscaleMode = "LANCZOS3",
+                    hdrPlusEnabled = false,
                     virtualAperture = 0f,
                 ),
                 isBuiltIn = true
@@ -349,10 +361,10 @@ data class CameraPreset(
                 lutId = "ricoh_positive",
                 colorRecipe = ColorRecipeParams.DEFAULT.copy(
                     lutIntensity = 0.50f,
-                    exposure = 0.10f,
+                    exposure = 0.16f,
                     contrast = 1.02f,
                     saturation = 1.03f,
-                    temperature = -0.03f,
+                    temperature = -0.05f,
                     highlights = -0.05f,
                     clarity = 0.06f,
                     skinChroma = -0.12f,
@@ -368,12 +380,16 @@ data class CameraPreset(
                     vignette = -0.06f,
                 ),
                 frameId = "legendary_moment",
-                rawMaxSharpening = 1.45f,
-                rawMaxNoiseReduction = 0.70f,
-                rawMaxChromaNoiseReduction = 0.85f,
+                rawMaxSharpening = 1.20f,
+                // 保留皮肤纹理：亮度降噪压到极低，靠色度降噪控彩噪。
+                rawMaxNoiseReduction = 0.15f,
+                rawMaxChromaNoiseReduction = 0.55f,
                 capture = CapturePresetSettings(
                     captureMode = PresetCaptureMode.PHOTO.persistedValue,
                     highRes50Mp = true,
+                    // 非 AI 上采样，避免塑料感；关闭 HDR+ 多帧，避免细节被帧间平均抹平。
+                    rawOutputUpscaleMode = "LANCZOS3",
+                    hdrPlusEnabled = false,
                     virtualAperture = 0f,
                 ),
                 isBuiltIn = true
@@ -385,10 +401,10 @@ data class CameraPreset(
                 lutId = "standard",
                 colorRecipe = ColorRecipeParams.DEFAULT.copy(
                     lutIntensity = 1.0f,
-                    exposure = 0.08f,
+                    exposure = 0.20f,
                     contrast = 1.01f,
                     saturation = 1.00f,
-                    temperature = -0.02f,
+                    temperature = -0.04f,
                     highlights = -0.06f,
                     shadows = 0.03f,
                     clarity = 0.05f,
@@ -404,11 +420,15 @@ data class CameraPreset(
                     filmGrain = 0.03f,
                 ),
                 frameId = "legendary_moment",
-                rawMaxSharpening = 1.40f,
-                rawMaxNoiseReduction = 0.75f,
+                rawMaxSharpening = 1.20f,
+                rawMaxNoiseReduction = 0.15f,
+                rawMaxChromaNoiseReduction = 0.55f,
                 capture = CapturePresetSettings(
                     captureMode = PresetCaptureMode.PHOTO.persistedValue,
                     highRes50Mp = true,
+                    // 非 AI 上采样，避免塑料感；关闭 HDR+ 多帧，避免细节被帧间平均抹平。
+                    rawOutputUpscaleMode = "LANCZOS3",
+                    hdrPlusEnabled = false,
                     virtualAperture = 0f,
                 ),
                 isBuiltIn = true
@@ -420,10 +440,10 @@ data class CameraPreset(
                 lutId = "canon_portrait",
                 colorRecipe = ColorRecipeParams.DEFAULT.copy(
                     lutIntensity = 0.60f,
-                    exposure = 0.14f,
+                    exposure = 0.20f,
                     contrast = 1.00f,
                     saturation = 1.00f,
-                    temperature = -0.03f,
+                    temperature = -0.05f,
                     highlights = -0.08f,
                     shadows = 0.02f,
                     clarity = 0.04f,
@@ -441,11 +461,15 @@ data class CameraPreset(
                     vignette = -0.04f,
                 ),
                 frameId = "legendary_moment",
-                rawMaxSharpening = 1.35f,
-                rawMaxNoiseReduction = 0.75f,
+                rawMaxSharpening = 1.15f,
+                rawMaxNoiseReduction = 0.15f,
+                rawMaxChromaNoiseReduction = 0.55f,
                 capture = CapturePresetSettings(
                     captureMode = PresetCaptureMode.PHOTO.persistedValue,
                     highRes50Mp = true,
+                    // 非 AI 上采样，避免塑料感；关闭 HDR+ 多帧，避免细节被帧间平均抹平。
+                    rawOutputUpscaleMode = "LANCZOS3",
+                    hdrPlusEnabled = false,
                     virtualAperture = 0f,
                 ),
                 isBuiltIn = true

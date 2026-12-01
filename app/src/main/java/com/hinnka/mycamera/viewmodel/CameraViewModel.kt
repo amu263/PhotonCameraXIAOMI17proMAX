@@ -1303,13 +1303,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 rawBaselineLutId = it.value
                 rawBaselineLutConfigured = true
             }
-            // 五千万像素开关优先：任何预设都不能把超分算法改回非 2x 实现。
-            if (highRes50Mp) {
-                rawOutputUpscaleMode = RawOutputUpscaleMode.MGC_RAISR
-            } else {
-                presetCapture?.rawOutputUpscaleMode?.let { name ->
-                    rawOutputUpscaleMode = RawOutputUpscaleMode.fromName(name)
-                }
+            // 预设显式声明的超分算法优先（影调预设用 LANCZOS 保留真实纹理）；
+            // 未声明时才由五千万像素开关兜底到 RAISR。
+            val presetUpscaleMode = presetCapture?.rawOutputUpscaleMode
+            when {
+                presetUpscaleMode != null ->
+                    rawOutputUpscaleMode = RawOutputUpscaleMode.fromName(presetUpscaleMode)
+                highRes50Mp -> rawOutputUpscaleMode = RawOutputUpscaleMode.MGC_RAISR
             }
             presetCapture?.mirrorFrontCamera?.let { mirrorFrontCamera = it }
             // 预设声明五千万像素时同步全局开关与超分倍率，开关与预设始终保持同一份状态。
